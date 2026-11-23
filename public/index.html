@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>醫病共享決策</title>
+  <link rel="stylesheet" href="/static/sdm.css">
+  <style>
+    .mod { display: flex; gap: 14px; align-items: center; text-decoration: none; color: inherit; }
+    .mod:hover { border-color: var(--brand); }
+    .mod .ic { font-size: 2.2rem; }
+    .mod .t { font-weight: 800; font-size: 1.1rem; }
+    .mod .s { color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main style="padding-bottom:40px">
+    <h1 class="step-title">醫病共享決策（SDM）</h1>
+    <p class="intro">請選擇醫護人員告知您的主題。</p>
+    <div id="list"><p>載入中…</p></div>
+  </main>
+  <script>
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    fetch('/api/modules').then(r => r.json()).then(list => {
+      document.getElementById('list').innerHTML = list.length ? list.map(m => `
+        <a class="card mod" href="/sdm/${encodeURIComponent(m.id)}">
+          <div class="ic">${esc(m.icon || '📋')}</div>
+          <div><div class="t">${esc(m.title)}</div><div class="s">${esc(m.subtitle || '')}${m.estimatedMinutes ? `（約 ${m.estimatedMinutes} 分鐘）` : ''}</div></div>
+        </a>`).join('') : '<p>目前沒有開放的主題。</p>';
+    });
+  </script>
+</body>
+</html>

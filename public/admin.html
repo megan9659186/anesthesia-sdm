@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDM 後台</title>
+  <style>
+    :root { --bg:#F4F6F9; --surface:#fff; --ink:#1B2733; --muted:#5B6B7D; --line:#DDE3EA; --brand:#1565A8; --soft:#E3F0FB; --bad:#B3261E; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+    header { background:var(--surface); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; position:sticky; top:0; z-index:5; }
+    header h1 { font-size:18px; margin:0 12px 0 0; }
+    select, input, button { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    button { cursor:pointer; }
+    button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+    main { max-width:1200px; margin:0 auto; padding:20px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+    .kpi .v { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; }
+    .kpi .l { color:var(--muted); font-size:13px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; margin-bottom:16px; }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+    .panel h2 { font-size:15px; margin:0 0 10px; }
+    .bar-row { display:grid; grid-template-columns: minmax(0,1fr) 110px 92px; gap:8px; align-items:center; margin:6px 0; font-size:13px; }
+    .bar-row .lab { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .bar { height:12px; background:#EEF2F6; border-radius:6px; overflow:hidden; }
+    .bar i { display:block; height:100%; background:var(--brand); border-radius:6px; }
+    .bar-row .num { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+    .stack { display:flex; height:14px; border-radius:6px; overflow:hidden; background:#EEF2F6; }
+    .stack i { display:block; height:100%; }
+    .legend { font-size:12px; color:var(--muted); margin-bottom:6px; }
+    .legend span { display:inline-flex; align-items:center; gap:4px; margin-right:10px; }
+    .legend b { width:10px; height:10px; border-radius:2px; display:inline-block; }
+    table { width:100%; border-collapse:collapse; background:var(--surface); font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; white-space:nowrap; }
+    th { background:#F7F9FB; position:sticky; top:0; }
+    .tbl-wrap { overflow:auto; max-height:520px; border:1px solid var(--line); border-radius:12px; }
+    .muted { color:var(--muted); }
+    .warn { background:#FFF3D6; color:#8A5A00; padding:8px 12px; border-radius:8px; margin-bottom:12px; font-size:13px; }
+    dialog { border:none; border-radius:12px; max-width:720px; width:calc(100% - 32px); padding:0; }
+    dialog .hd { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+    dialog .bd { padding:12px 16px; max-height:70vh; overflow:auto; }
+    dialog .kv { display:grid; grid-template-columns: 1fr 1fr; gap:4px 12px; font-size:13px; border-bottom:1px dashed var(--line); padding:6px 0; }
+    .link { color:var(--brand); background:none; border:none; padding:0; text-decoration:underline; }
+    .del { color:var(--bad); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SDM 後台</h1>
+    <label>主題 <select id="mod"></select></label>
+    <label>從 <input type="date" id="from"></label>
+    <label>到 <input type="date" id="to"></label>
+    <button id="reload">更新</button>
+    <button class="primary" id="csv">匯出 Excel (CSV)</button>
+    <a id="open" target="_blank" class="muted" style="margin-left:auto">開啟病人端頁面 ↗</a>
+  </header>
+  <main>
+    <div id="draftWarn"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid" id="charts"></div>
+    <div class="panel">
+      <h2>填寫紀錄 <span class="muted" id="cnt"></span></h2>
+      <div class="tbl-wrap"><table id="tbl"></table></div>
+    </div>
+  </main>
+  <dialog id="dlg"><div class="hd"><b id="dlgTitle"></b><button id="dlgClose">關閉</button></div><div class="bd" id="dlgBody"></div></dialog>
+  <script src="/static/admin.js"></script>
+</body>
+</html>

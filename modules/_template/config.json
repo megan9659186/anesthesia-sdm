@@ -1,0 +1,69 @@
+{
+  "version": "0.1.0",
+  "enabled": true,
+  "draft": true,
+  "hospital": "花蓮慈濟醫院",
+  "department": "麻醉部",
+  "logo": "logo.png",
+  "icon": "📋",
+  "title": "（決策問題，例如：術後止痛要選擇哪一種方式？）",
+  "subtitle": "（副標題）",
+  "estimatedMinutes": 8,
+
+  "options": [
+    { "id": "optionA", "name": "選項 A 全名", "short": "選項A", "color": "#E08A00", "tagline": "一句話說明",
+      "pros": ["優點 1"], "cons": ["缺點 1"], "cost": "費用說明" },
+    { "id": "optionB", "name": "選項 B 全名", "short": "選項B", "color": "#1E88C8", "tagline": "一句話說明",
+      "pros": ["優點 1"], "cons": ["缺點 1"], "cost": "費用說明" }
+  ],
+
+  "steps": [
+    { "id": "welcome", "type": "content", "nav": "開始", "title": "歡迎使用醫病共享決策輔助工具",
+      "blocks": [
+        { "kind": "text", "text": "說明文字，可用 **粗體**。" },
+        { "kind": "list", "title": "清單標題", "items": ["項目一", "項目二"] },
+        { "kind": "callout", "tone": "info", "title": "提醒框標題", "text": "tone 可用 info / warn / tip" },
+        { "kind": "table", "rows": [["左欄", "右欄"]] },
+        { "kind": "table", "header": ["項目", "A", "B"], "rows": [["數據", "10%", "20%"]] },
+        { "kind": "phases", "items": [{ "title": "階段", "icon": "📋", "points": ["重點"] }] },
+        { "kind": "image", "src": "放在 assets 資料夾的圖檔.png", "alt": "圖片說明", "caption": "圖說" },
+        { "kind": "refs", "title": "參考文獻", "items": ["文獻 1"] }
+      ] },
+
+    { "id": "basic", "type": "form", "nav": "基本資料", "title": "基本資料",
+      "fields": [
+        { "id": "name", "label": "姓名", "type": "text", "sensitive": true },
+        { "id": "age", "label": "年齡", "type": "number", "required": true, "min": 0, "max": 120 },
+        { "id": "sex", "label": "性別", "type": "radio", "required": true, "options": [{ "value": "M", "label": "男" }, { "value": "F", "label": "女" }] }
+      ] },
+
+    { "id": "risk", "type": "checklist", "nav": "風險評估", "title": "請勾選符合的項目", "threshold": 3,
+      "items": [{ "id": "r1", "text": "項目 1" }, { "id": "r2", "text": "項目 2" }, { "id": "r3", "text": "項目 3" }],
+      "resultHigh": { "title": "高風險", "text": "勾選 {n} 項", "leansTo": "optionA" },
+      "resultLow": { "title": "非高風險", "text": "勾選 {n} 項" } },
+
+    { "id": "options", "type": "options", "nav": "選項介紹", "title": "有哪些選擇？" },
+
+    { "id": "compare", "type": "compare", "nav": "比較表", "title": "選項比一比",
+      "rows": [{ "label": "比較項目", "values": { "optionA": "A 的描述", "optionB": "B 的描述" }, "better": "optionA" }] },
+
+    { "id": "quiz", "type": "quiz", "nav": "小測驗", "title": "您了解了嗎？",
+      "choices": [{ "value": "yes", "label": "是" }, { "value": "no", "label": "否" }, { "value": "unknown", "label": "不知道" }],
+      "questions": [{ "id": "q1", "text": "題目", "answer": "yes", "explain": "解說" }] },
+
+    { "id": "preference", "type": "preference", "nav": "我在意的事", "title": "您最在意的是什麼？",
+      "scale": [{ "value": "yes", "label": "是" }, { "value": "no", "label": "否" }, { "value": "unknown", "label": "不知道" }],
+      "items": [{ "id": "p1", "text": "您在意…嗎？", "leansTo": { "yes": "optionA", "no": "optionB" } }] },
+
+    { "id": "decision", "type": "decision", "nav": "我的決定", "title": "您的選擇是？",
+      "extraChoices": [{ "id": "undecided", "name": "我還想再考慮，或想再和醫師討論" }],
+      "readiness": { "title": "決策準備度",
+        "items": [{ "id": "sure1", "text": "我清楚知道每個選項的優點和缺點" }],
+        "choices": [{ "value": "yes", "label": "是" }, { "value": "no", "label": "否" }] } },
+
+    { "id": "evaluation", "type": "form", "nav": "成效評估", "title": "這份工具對您有幫助嗎？",
+      "fields": [{ "id": "e1", "label": "評估題目", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" }] },
+
+    { "id": "summary", "type": "summary", "nav": "完成", "title": "確認並送出", "afterSubmit": "已送出，謝謝您！" }
+  ]
+}

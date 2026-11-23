@@ -1,0 +1,10 @@
+{
+  "name": "sdm-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "麻醉科醫病共享決策 (SDM) 互動平台",
+  "scripts": {
+    "start": "node --no-warnings server.js"
+  },
+  "engines": { "node": ">=22.5" }
+}

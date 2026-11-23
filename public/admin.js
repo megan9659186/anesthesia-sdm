@@ -1,0 +1,140 @@
+/* SDM 後台：統計圖表依 config.json 自動產生，換主題不用改程式 */
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const strip = s => String(s ?? '').replace(/\*\*/g, '').replace(/<br\s*\/?>/g, ' ');
+  const pct = (n, d) => d ? Math.round(n / d * 100) : 0;
+  const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? v ?? '';
+  const PALETTE = ['#1565A8', '#E08A00', '#1B7F4B', '#8E44AD', '#C0392B', '#7F8C8D'];
+  const fmtTime = iso => new Date(iso).toLocaleString('zh-TW', { hour12: false });
+
+  let cfg, rows = [];
+
+  const api = (u, o) => fetch(u, o).then(r => { if (!r.ok) throw new Error(r.status); return r; });
+
+  async function init() {
+    const mods = await api('/api/admin/modules').then(r => r.json());
+    $('#mod').innerHTML = mods.map(m => `<option value="${esc(m.id)}">${esc(strip(m.title))}（${m.count}）${m.enabled ? '' : '［停用］'}</option>`).join('');
+    const last = (() => { try { return localStorage.getItem('sdm:admin:mod'); } catch (e) { return null; } })();
+    if (last && mods.some(m => m.id === last)) $('#mod').value = last;
+    $('#mod').onchange = () => { try { localStorage.setItem('sdm:admin:mod', $('#mod').value); } catch (e) {} load(); };
+    $('#reload').onclick = load;
+    $('#csv').onclick = () => { location.href = `/api/admin/export.csv?module=${encodeURIComponent($('#mod').value)}`; };
+    $('#dlgClose').onclick = () => $('#dlg').close();
+    load();
+  }
+
+  async function load() {
+    const id = $('#mod').value; if (!id) return;
+    $('#open').href = `/sdm/${id}`;
+    const q = new URLSearchParams({ module: id });
+    if ($('#from').value) q.set('from', $('#from').value);
+    if ($('#to').value) q.set('to', $('#to').value);
+    [cfg, rows] = await Promise.all([
+      api(`/api/modules/${id}`).then(r => r.json()),
+      api(`/api/admin/responses?${q}`).then(r => r.json())
+    ]);
+    $('#draftWarn').innerHTML = cfg.draft ? '<div class="warn">此主題目前標示為「草稿」，病人端會顯示草稿提示。正式上線前請把 config.json 的 "draft" 改為 false。</div>' : '';
+    renderKpis(); renderCharts(); renderTable();
+  }
+
+  const stepsOf = t => cfg.steps.filter(s => s.type === t);
+  const A = (r, s) => r.answers?.[s.id] || {};
+  const allOptions = s => [...cfg.options, ...(s?.extraChoices || [])];
+
+  function renderKpis() {
+    const n = rows.length;
+    const durs = rows.map(r => r.duration_sec).filter(x => x > 0 && x < 7200);
+    const avgDur = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length / 60 * 10) / 10 : '—';
+    const quiz = stepsOf('quiz')[0];
+    const avgQuiz = quiz && n ? (rows.reduce((a, r) => a + quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length, 0) / n).toFixed(1) + ` / ${quiz.questions.length}` : '—';
+    const dec = stepsOf('decision')[0];
+    const k = [['填寫份數', n], ['平均填寫時間（分）', avgDur], ['認知平均答對', avgQuiz]];
+    if (dec) for (const o of allOptions(dec)) k.push([`選擇「${strip(o.short || o.name)}」`, `${pct(rows.filter(r => A(r, dec).choice === o.id).length, n)}%`]);
+    const chk = stepsOf('checklist')[0];
+    if (chk?.threshold) k.push(['高風險比例', `${pct(rows.filter(r => (A(r, chk).checked || []).length >= chk.threshold).length, n)}%`]);
+    $('#kpis').innerHTML = k.map(([l, v]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+  }
+
+  const barRows = (items, total) => items.map(([lab, cnt, extra]) =>
+    `<div class="bar-row"><div class="lab" title="${esc(lab)}">${esc(lab)}</div><div class="bar"><i style="width:${pct(cnt, total)}%"></i></div><div class="num">${extra ?? `${cnt}（${pct(cnt, total)}%）`}</div></div>`).join('');
+
+  function stackRows(items, scale) {
+    const legend = `<div class="legend">${scale.map((s, i) => `<span><b style="background:${PALETTE[i % PALETTE.length]}"></b>${esc(s.label)}</span>`).join('')}</div>`;
+    return legend + items.map(([lab, counts, total]) => `<div style="margin:8px 0"><div style="font-size:13px">${esc(lab)}</div>
+      <div class="stack" title="${scale.map((s, i) => `${s.label} ${counts[i]}`).join('、')}">${scale.map((s, i) => `<i style="width:${pct(counts[i], total)}%;background:${PALETTE[i % PALETTE.length]}"></i>`).join('')}</div>
+      <div class="muted" style="font-size:12px">${scale.map((s, i) => `${esc(s.label)} ${counts[i]}`).join('　')}</div></div>`).join('');
+  }
+
+  function renderCharts() {
+    const n = rows.length, out = [];
+    for (const s of cfg.steps) {
+      if (s.type === 'decision') {
+        out.push(panel('最後決定', barRows(allOptions(s).map(o => [strip(o.name), rows.filter(r => A(r, s).choice === o.id).length]), n)));
+        if (s.readiness) out.push(panel('決策準備度（回答「是」的比例）', barRows(s.readiness.items.map(it => [it.text, rows.filter(r => A(r, s).readiness?.[it.id] === s.readiness.choices[0].value).length]), n)));
+      }
+      if (s.type === 'checklist') {
+        const items = s.items.map(it => [it.text, rows.filter(r => (A(r, s).checked || []).includes(it.id)).length]).sort((a, b) => b[1] - a[1]);
+        out.push(panel(`${strip(s.title)}（各項勾選率）`, barRows(items, n)));
+      }
+      if (s.type === 'quiz') out.push(panel(`${strip(s.title)}（各題答對率）`, barRows(s.questions.map((q, i) => [`${i + 1}. ${strip(q.text)}`, rows.filter(r => A(r, s)[q.id] === q.answer).length]), n)));
+      if (s.type === 'preference') out.push(panel(strip(s.title), stackRows(s.items.map(it => [strip(it.text), s.scale.map(sc => rows.filter(r => A(r, s)[it.id] === sc.value).length), n]), s.scale)));
+      if (s.type === 'form') {
+        const scales = s.fields.filter(f => f.type === 'scale');
+        if (scales.length) out.push(panel(`${strip(s.title)}（平均分數）`, barRows(scales.map(f => {
+          const v = rows.map(r => A(r, s)[f.id]).filter(x => typeof x === 'number');
+          const avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+          return [strip(f.label), avg, `${v.length ? avg.toFixed(2) : '—'} / ${f.max ?? 5}`];
+        }), Math.max(...scales.map(f => f.max ?? 5)))));
+        for (const f of s.fields.filter(f => (f.type === 'radio' || f.type === 'checkbox') && !f.sensitive)) {
+          out.push(panel(strip(f.label), barRows(f.options.map(o => [o.label, rows.filter(r => { const v = A(r, s)[f.id]; return Array.isArray(v) ? v.includes(o.value) : v === o.value; }).length]), n)));
+        }
+      }
+    }
+    $('#charts').innerHTML = n ? out.join('') : '<div class="panel muted">尚無資料</div>';
+  }
+  const panel = (t, body) => `<div class="panel"><h2>${esc(t)}</h2>${body}</div>`;
+
+  // 表格欄：時間、回條、個資欄（姓名等）、主要結果
+  function renderTable() {
+    const basic = cfg.steps.find(s => s.type === 'form');
+    const idCols = (basic?.fields || []).filter(f => f.sensitive || ['age', 'sex'].includes(f.id)).slice(0, 4);
+    const dec = stepsOf('decision')[0], quiz = stepsOf('quiz')[0], chk = stepsOf('checklist')[0];
+    const head = ['填寫時間', '回條編號', ...idCols.map(f => f.label), chk && '風險項數', quiz && '答對', dec && '決定', ''].filter(x => x !== undefined && x !== null && x !== false);
+    $('#cnt').textContent = `共 ${rows.length} 筆`;
+    $('#tbl').innerHTML = `<thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>
+      <td>${esc(fmtTime(r.created_at))}</td><td>${esc(r.receipt)}</td>
+      ${idCols.map(f => `<td>${esc(labelOf(f.options, A(r, basic)[f.id]))}</td>`).join('')}
+      ${chk ? `<td>${(A(r, chk).checked || []).length}</td>` : ''}
+      ${quiz ? `<td>${quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length}/${quiz.questions.length}</td>` : ''}
+      ${dec ? `<td>${esc(strip(allOptions(dec).find(o => o.id === A(r, dec).choice)?.short || allOptions(dec).find(o => o.id === A(r, dec).choice)?.name || ''))}</td>` : ''}
+      <td><button class="link" data-view="${i}">詳細</button>　<button class="link del" data-del="${esc(r.id)}">刪除</button></td></tr>`).join('')}</tbody>`;
+    $('#tbl').onclick = async e => {
+      const v = e.target.dataset.view, d = e.target.dataset.del;
+      if (v != null) showDetail(rows[v]);
+      if (d && confirm('確定刪除這筆資料？刪除後無法復原。')) { await api(`/api/admin/responses/${d}`, { method: 'DELETE' }); load(); }
+    };
+  }
+
+  function showDetail(r) {
+    const kv = (k, v) => `<div class="kv"><div class="muted">${esc(strip(k))}</div><div>${esc(v ?? '')}</div></div>`;
+    let html = kv('填寫時間', fmtTime(r.created_at)) + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
+    for (const s of cfg.steps) {
+      const a = A(r, s);
+      if (s.type === 'form') for (const f of s.fields) { const v = a[f.id]; html += kv(f.label, Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : labelOf(f.options, v)); }
+      if (s.type === 'checklist') html += kv(s.title, (a.checked || []).map(id => s.items.find(i => i.id === id)?.text).join('、') || '（無）');
+      if (s.type === 'quiz') for (const q of s.questions) html += kv(q.text, `${labelOf(s.choices, a[q.id])} ${a[q.id] === q.answer ? '✔' : '✘'}`);
+      if (s.type === 'preference') for (const it of s.items) html += kv(it.text, labelOf(s.scale, a[it.id]));
+      if (s.type === 'decision') {
+        html += kv('最後決定', allOptions(s).find(o => o.id === a.choice)?.name);
+        for (const it of (s.readiness?.items || [])) html += kv(it.text, labelOf(s.readiness.choices, a.readiness?.[it.id]));
+      }
+    }
+    $('#dlgTitle').textContent = `回條 ${r.receipt}`;
+    $('#dlgBody').innerHTML = html;
+    $('#dlg').showModal();
+  }
+
+  init().catch(e => { document.querySelector('main').innerHTML = `<p>無法載入（${esc(e.message)}），請重新整理並輸入帳密。</p>`; });
+})();

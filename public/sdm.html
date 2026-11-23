@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>醫病共享決策</title>
+  <link rel="stylesheet" href="/static/sdm.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <img class="logo" id="logo" alt="" hidden>
+      <div class="org" id="org"></div>
+      <button class="tool-btn" id="btnFont" type="button" aria-label="調整字體大小">字體 A</button>
+      <button class="tool-btn" id="btnRead" type="button" aria-pressed="false">🔊 朗讀</button>
+    </div>
+    <div class="progress"><i id="progress" style="width:0"></i></div>
+    <div class="stepnav" id="stepnav"></div>
+  </header>
+  <div class="draft-banner" id="draft" hidden>草稿版本：內容尚待科內審核，請勿用於正式衛教</div>
+  <main id="app" aria-live="polite"><p>載入中…</p></main>
+  <nav class="footer-nav">
+    <div class="footer-inner">
+      <button class="btn ghost" id="btnPrev" type="button">上一步</button>
+      <button class="btn primary" id="btnNext" type="button">下一步</button>
+    </div>
+  </nav>
+  <script src="/static/sdm.js"></script>
+</body>
+</html>
