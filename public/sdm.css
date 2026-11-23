@@ -25,6 +25,7 @@ html[data-fs="2"] { --fs: 31px; }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
+  font-size: 1rem; /* 明確指定，避免被外層預設樣式（例如 14px）蓋掉 */
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
   line-height: 1.8; -webkit-text-size-adjust: 100%;
 }
