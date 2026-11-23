@@ -20,6 +20,12 @@
     if (last && mods.some(m => m.id === last)) $('#mod').value = last;
     $('#mod').onchange = () => { try { localStorage.setItem('sdm:admin:mod', $('#mod').value); } catch (e) {} load(); };
     $('#reload').onclick = load;
+    $('#report').onclick = () => {
+      const q = new URLSearchParams({ module: $('#mod').value });
+      if ($('#from').value) q.set('from', $('#from').value);
+      if ($('#to').value) q.set('to', $('#to').value);
+      location.href = `/api/admin/report.xlsx?${q}`;
+    };
     $('#csv').onclick = () => { location.href = `/api/admin/export.csv?module=${encodeURIComponent($('#mod').value)}`; };
     $('#dlgClose').onclick = () => $('#dlg').close();
     api('/api/admin/me').then(r => r.json()).then(m => { $('#me').textContent = m.user; });

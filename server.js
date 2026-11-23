@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { buildXlsx } = require('./xlsx.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -137,12 +138,13 @@ function makeReceipt() {
 // ---------- CSV 匯出（欄位依模組設定自動產生，換 SDM 主題不用改程式）----------
 const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? v;
-function csvColumns(cfg) {
+function csvColumns(cfg, { noSensitive = false } = {}) {
   const cols = [];
   const allOpts = step => [...(cfg.options || []), ...(step.extraChoices || [])];
   for (const step of cfg.steps || []) {
     const A = a => a?.[step.id] || {};
     if (step.type === 'form') for (const f of step.fields) {
+      if (noSensitive && f.sensitive) continue;
       cols.push({ label: f.label, get: a => { const v = A(a)[f.id]; return Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : (f.options ? labelOf(f.options, v) : v); } });
     }
     if (step.type === 'checklist') {
@@ -178,6 +180,88 @@ function buildCsv(cfg, rows) {
     lines.push([r.receipt, t, r.module_version, r.duration_sec, r.source, ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
   }
   return '﻿' + lines.join('\r\n'); // BOM 讓 Excel 正確顯示中文
+}
+
+// ---------- 每月報表（Excel）----------
+// 指標依 config 自動產生：份數、填寫時間、各決定比例、高風險比例、認知答對、決策準備度、
+// 成效評估各題平均（含焦慮前後），以及 config.report.compare 設定的前後差值
+const monthOf = iso => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }).slice(0, 7);
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const ratio = (n, d) => d ? n / d : null;
+function reportMetrics(cfg) {
+  const M = []; // { label, s(樣式), f(rows) }
+  const A = (r, step) => r.ans[step.id] || {};
+  M.push({ label: '填寫份數', f: rs => rs.length });
+  M.push({ label: '平均填寫時間（分）', s: 'num', f: rs => { const v = avg(rs.map(r => r.duration_sec).filter(x => x > 0 && x < 7200)); return v == null ? null : v / 60; } });
+  for (const step of cfg.steps) {
+    if (step.type === 'decision') for (const o of [...cfg.options, ...(step.extraChoices || [])]) {
+      const nm = o.short || o.name;
+      M.push({ label: `選擇「${nm}」人數`, f: rs => rs.filter(r => A(r, step).choice === o.id).length });
+      M.push({ label: `選擇「${nm}」比例`, s: 'pct', f: rs => ratio(rs.filter(r => A(r, step).choice === o.id).length, rs.length) });
+    }
+  }
+  for (const step of cfg.steps) {
+    if (step.type === 'checklist' && step.threshold) {
+      const hi = r => (A(r, step).checked || []).length >= step.threshold;
+      M.push({ label: `高風險人數（勾選≥${step.threshold}項）`, f: rs => rs.filter(hi).length });
+      M.push({ label: '高風險比例', s: 'pct', f: rs => ratio(rs.filter(hi).length, rs.length) });
+    }
+    if (step.type === 'quiz') {
+      const score = r => step.questions.filter(q => A(r, step)[q.id] === q.answer).length;
+      M.push({ label: `認知平均答對題數（滿分${step.questions.length}）`, s: 'num', f: rs => avg(rs.map(score)) });
+      M.push({ label: '認知全部答對比例', s: 'pct', f: rs => ratio(rs.filter(r => score(r) === step.questions.length).length, rs.length) });
+    }
+    if (step.type === 'decision' && step.readiness) {
+      const yes = step.readiness.choices[0].value;
+      M.push({ label: '決策準備度全部「是」比例', s: 'pct', f: rs => ratio(rs.filter(r => step.readiness.items.every(it => A(r, step).readiness?.[it.id] === yes)).length, rs.length) });
+    }
+    if (step.type === 'form') for (const f of step.fields.filter(f => f.type === 'scale')) {
+      M.push({ label: `${f.reportLabel || f.label}（平均，${f.min ?? 1}–${f.max ?? 5}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[f.id]).filter(x => typeof x === 'number')) });
+    }
+  }
+  for (const c of (cfg.report?.compare || [])) {
+    const get = (r, key) => { const [sid, fid] = key.split('.'); return r.ans[sid]?.[fid]; };
+    M.push({ label: c.label, s: 'num', f: rs => avg(rs.map(r => [get(r, c.before), get(r, c.after)]).filter(([b, a]) => typeof b === 'number' && typeof a === 'number').map(([b, a]) => b - a)) });
+  }
+  return M;
+}
+function buildReport(cfg, dbRows, { from, to, user }) {
+  const rows = dbRows.map(r => ({ ...r, ans: JSON.parse(r.answers), month: monthOf(r.created_at) }));
+  const months = [...new Set(rows.map(r => r.month))].sort();
+  const M = reportMetrics(cfg);
+  const head = ['月份', ...M.map(m => m.label)].map(v => ({ v, s: 'head' }));
+  const line = (label, rs) => [{ v: label, s: 'bold' }, ...M.map(m => ({ v: m.f(rs), s: m.s }))];
+  const summary = [head, ...months.map(mo => line(mo, rows.filter(r => r.month === mo)))];
+  if (months.length > 1) summary.push(line('全部合計', rows));
+  // 原始資料（不含個資）
+  const cols = csvColumns(cfg, { noSensitive: true });
+  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
+    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, r.source,
+      ...cols.map(c => { const v = c.get(r.ans); return typeof v === 'number' ? v : (v ?? ''); })])];
+  const plain = s => String(s || '').replace(/\*\*/g, '');
+  const info = [
+    [{ v: '每月報表說明', s: 'bold' }],
+    ['主題', plain(cfg.title)],
+    ['內容版本', cfg.version || ''],
+    ['資料期間', `${from || '最早'} ～ ${to || '最新'}`],
+    ['份數', rows.length],
+    ['產出時間', new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })],
+    ['產出帳號', user || ''],
+    [],
+    [{ v: '指標定義', s: 'bold' }],
+    ['月份', '依填寫送出的日期（台灣時間）'],
+    ['比例', '該月份份數為分母'],
+    ['平均填寫時間', '從打開網頁到送出；超過 2 小時視為中途離開，不列入平均'],
+    ['高風險', '風險自我評估勾選項數達門檻者'],
+    ['決策準備度', '準備度題目全部回答「是」者'],
+    ['成效評估', '1–5 分，分數越高越多'],
+    ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
+  ];
+  return buildXlsx([
+    { name: '每月摘要', rows: summary, widths: [12, ...M.map(() => 15)], freeze: 1 },
+    { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, ...cols.map(() => 18)], freeze: 1 },
+    { name: '說明', rows: info, widths: [16, 60] }
+  ]);
 }
 
 // ---------- 路由 ----------
@@ -258,6 +342,19 @@ const server = http.createServer(async (req, res) => {
         logAdmin(req, '匯出 CSV', `${cfg.id}，${rows.length} 筆`);
         const fname = encodeURIComponent(`SDM_${cfg.id}_${new Date().toISOString().slice(0, 10)}.csv`);
         return send(res, 200, buildCsv(cfg, rows), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename*=UTF-8''${fname}` });
+      }
+      if (req.method === 'GET' && p === '/api/admin/report.xlsx') {
+        const cfg = mods[url.searchParams.get('module')];
+        if (!cfg) return send(res, 404, { error: 'not found' });
+        const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+        let sql = 'SELECT * FROM responses WHERE module_id=?'; const args = [cfg.id];
+        if (from) { sql += ' AND created_at >= ?'; args.push(new Date(from + 'T00:00:00+08:00').toISOString()); }
+        if (to) { sql += ' AND created_at < ?'; args.push(new Date(new Date(to + 'T00:00:00+08:00').getTime() + 86400000).toISOString()); }
+        const rows = db.prepare(sql + ' ORDER BY created_at').all(...args);
+        logAdmin(req, '下載每月報表', `${cfg.id}，${rows.length} 筆`);
+        const fname = encodeURIComponent(`SDM每月報表_${cfg.id}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        return send(res, 200, buildReport(cfg, rows, { from, to, user: adminUser(req) }),
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', { 'Content-Disposition': `attachment; filename*=UTF-8''${fname}` });
       }
       m = p.match(/^\/api\/admin\/responses\/([\w-]+)$/);
       if (req.method === 'DELETE' && m) {

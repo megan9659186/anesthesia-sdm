@@ -10,6 +10,11 @@
   "title": "胃大腸鏡檢查，要選擇哪一種鎮靜麻醉藥物？",
   "subtitle": "新一代鎮靜麻醉藥物（Remimazolam）與傳統鎮靜麻醉藥物的選擇",
   "estimatedMinutes": 8,
+  "report": {
+    "compare": [
+      { "label": "焦慮程度下降（SDM 前−後，平均）", "before": "evaluation.anxietyBefore", "after": "evaluation.anxietyAfter" }
+    ]
+  },
   "privacyNote": "您填寫的資料僅供本院醫療團隊內部追蹤使用，絕不外流。",
 
   "options": [
@@ -324,12 +329,12 @@
       "title": "這份工具對您有幫助嗎？",
       "intro": "請圈選最符合您感受的數字（1 = 完全沒有，5 = 非常多）。",
       "fields": [
-        { "id": "e1", "label": "這份決策工具讓您了解鎮靜麻醉藥物，並幫助您能做出決定？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "e2", "label": "這份決策工具能幫助您思考鎮靜麻醉藥物的優點及缺點？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "e3", "label": "這份決策工具幫助您知道，麻醉風險有哪些考量，對您做決定來說是很重要的？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "e4", "label": "這份決策工具讓您了解麻醉認知及風險，可以跟醫生講您最在意的是什麼？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "anxietyBefore", "label": "還沒有進行這次「醫病共享決策」前，面對目前的醫療問題，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "anxietyAfter", "label": "經過這次醫病共享決策後，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "e1", "reportLabel": "了解藥物並幫助做決定", "label": "這份決策工具讓您了解鎮靜麻醉藥物，並幫助您能做出決定？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "e2", "reportLabel": "幫助思考優缺點", "label": "這份決策工具能幫助您思考鎮靜麻醉藥物的優點及缺點？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "e3", "reportLabel": "知道麻醉風險考量", "label": "這份決策工具幫助您知道，麻醉風險有哪些考量，對您做決定來說是很重要的？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "e4", "reportLabel": "能跟醫師說出在意的事", "label": "這份決策工具讓您了解麻醉認知及風險，可以跟醫生講您最在意的是什麼？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "anxietyBefore", "reportLabel": "SDM 前焦慮程度", "label": "還沒有進行這次「醫病共享決策」前，面對目前的醫療問題，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
+        { "id": "anxietyAfter", "reportLabel": "SDM 後焦慮程度", "label": "經過這次醫病共享決策後，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
         { "id": "question", "label": "還有什麼想問麻醉醫師的嗎？（選填）", "type": "textarea" }
       ]
     },
