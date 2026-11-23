@@ -8,6 +8,10 @@ if cfg.get('logo'):
     cfg['logo'] = f"data:{mimetypes.guess_type(p.name)[0]};base64," + base64.b64encode(p.read_bytes()).decode()
 html = (root/'public'/'sdm.html').read_text('utf8')
 css = (root/'public'/'sdm.css').read_text('utf8')
+# 頁首楷書字型改為內嵌，預覽檔單獨開啟也能顯示
+font_b64 = base64.b64encode((root/'public'/'fonts'/'title-kai.woff2').read_bytes()).decode()
+css = css.replace('/static/fonts/title-kai.woff2', 'data:font/woff2;base64,' + font_b64)
+
 js = (root/'public'/'sdm.js').read_text('utf8')
 shim = """
 window.SDM_MODULE_ID = %s;

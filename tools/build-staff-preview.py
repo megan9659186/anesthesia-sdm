@@ -20,6 +20,10 @@ def body_and_style(name):
 staff_body, staff_css = body_and_style('staff.html')
 sdm_body, _ = body_and_style('sdm.html')
 sdm_css = (root/'public'/'sdm.css').read_text('utf8')
+# 頁首楷書字型改為內嵌，預覽檔單獨開啟也能顯示
+font_b64 = base64.b64encode((root/'public'/'fonts'/'title-kai.woff2').read_bytes()).decode()
+sdm_css = sdm_css.replace('/static/fonts/title-kai.woff2', 'data:font/woff2;base64,' + font_b64)
+
 staff_js = (root/'public'/'staff.js').read_text('utf8')
 sdm_js = (root/'public'/'sdm.js').read_text('utf8')
 

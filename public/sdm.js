@@ -383,14 +383,10 @@
         { ...done, id: '_done', title: '確認並儲存討論結果', intro: '請確認共同決定與討論內容，按「儲存討論結果」完成這次醫病共享決策。' }];
     } else steps = c.steps.filter(x => x.audience !== 'staff');
     document.title = `${c.title}｜${STAFF ? '醫護討論' : '醫病共享決策'}`;
-    // 頁首標題：醫院名稱已在 logo 裡，這裡只放「部門＋醫病共享決策」，字體用和 logo 相近的粗明體
+    // 頁首標題：醫院名稱已在 logo 裡，這裡只放「部門＋醫病共享決策」，字體為楷書（sdm.css 的 SDM Title Kai）
     const orgText = `${c.department || ''} ${STAFF ? '醫護討論' : '醫病共享決策'}`.trim();
     $('#org').innerHTML = `<b>${esc(orgText)}</b>`;
-    try {  // 只下載這幾個字的字型（院內網路連不到 Google 時，會自動改用電腦內建的明體）
-      const l = document.createElement('link'); l.rel = 'stylesheet';
-      l.href = `https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&display=swap&text=${encodeURIComponent(orgText.replace(/\s/g, ''))}`;
-      document.head.appendChild(l);
-    } catch (e) {}
+
     if (c.logo) { $('#logo').src = /^(data:|https?:)/.test(c.logo) ? c.logo : `/modules/${moduleId}/assets/${c.logo}`; $('#logo').alt = c.hospital || ''; $('#logo').hidden = false; }
     $('#draft').hidden = !c.draft;
     if (c.headerColor) {  // 頁首改成醫院色（深色底配白字）
