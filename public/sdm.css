@@ -32,8 +32,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 strong { color: #0B3D6B; }
 
 /* 頂部列 */
+/* 手機頂端（狀態列、App 按鈕）的安全區域塗成橫幅底色，捲動時內容不會從橫幅上方透出 */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  background: var(--surface); z-index: 11;
+}
 .topbar {
-  position: sticky; top: 0; z-index: 10; background: var(--surface);
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface);
   border-bottom: 1px solid var(--line); box-shadow: 0 2px 8px rgba(20,50,80,.06);
 }
 .topbar-inner { max-width: 820px; margin: 0 auto; padding: 8px 16px; display: flex; align-items: center; gap: 10px; }
