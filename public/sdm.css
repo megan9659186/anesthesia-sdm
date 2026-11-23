@@ -204,3 +204,12 @@ textarea { min-height: 100px; }
   main { padding: 0; }
   body { background: #fff; }
 }
+
+/* 月／日 下拉選單 */
+.md-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.md-pick select {
+  min-height: 52px; min-width: 4.5em; padding: 8px 12px; border: 2px solid var(--line); border-radius: 10px;
+  background: #fff; font-size: 1.05rem;
+}
+.md-pick select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.field.invalid .md-pick { outline: 2px solid var(--bad); outline-offset: 3px; border-radius: 12px; }

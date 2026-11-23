@@ -10,19 +10,22 @@ const { buildXlsx } = require('./xlsx.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-// 後台帳號：ADMIN_ACCOUNTS="megan:密碼1,director:密碼2"（可設多組，逗號分隔）
+// 帳號格式："帳號1:密碼1,帳號2:密碼2"
+// ADMIN_ACCOUNTS：後台（統計、報表、個資）— 例如本人與主管
+// STAFF_ACCOUNTS：醫護討論頁 — 麻醉醫師、麻醉護理師；後台帳號也可以進醫護討論頁
 // 舊寫法 ADMIN_USER / ADMIN_PASSWORD 仍可使用
-const ADMIN_ACCOUNTS = (process.env.ADMIN_ACCOUNTS
-  || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`)
-  .split(',').map(s => s.trim()).filter(Boolean)
+const parseAccounts = str => String(str || '').split(',').map(s => s.trim()).filter(Boolean)
   .map(s => { const i = s.indexOf(':'); return { user: s.slice(0, i), pass: s.slice(i + 1) }; })
   .filter(a => a.user && a.pass);
+const ADMIN_ACCOUNTS = parseAccounts(process.env.ADMIN_ACCOUNTS
+  || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`);
+const STAFF_ACCOUNTS = parseAccounts(process.env.STAFF_ACCOUNTS);
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MODULES_DIR = path.join(ROOT, 'modules');
 const DATA_DIR = path.join(ROOT, 'data');
 
-if (ADMIN_ACCOUNTS.some(a => a.pass === 'changeme' || a.pass.length < 8)) {
+if ([...ADMIN_ACCOUNTS, ...STAFF_ACCOUNTS].some(a => a.pass === 'changeme' || a.pass.length < 8)) {
   console.warn('⚠️  有後台帳號使用預設密碼或密碼少於 8 碼，正式上線前請設定環境變數 ADMIN_ACCOUNTS');
 }
 
@@ -45,6 +48,7 @@ db.exec(`
     user_agent     TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_resp_module ON responses(module_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_resp_receipt ON responses(receipt);
   -- 後台操作紀錄：誰在什麼時候查看、匯出、刪除資料（個資稽核用）
   CREATE TABLE IF NOT EXISTS admin_log (
     at      TEXT NOT NULL,
@@ -54,6 +58,11 @@ db.exec(`
     ip      TEXT
   );
 `);
+
+// 舊資料庫補上醫護討論欄位
+for (const col of ['discussed_at TEXT', 'discussed_by TEXT']) {
+  try { db.exec(`ALTER TABLE responses ADD COLUMN ${col}`); } catch (e) { /* 已存在 */ }
+}
 
 // ---------- SDM 模組 ----------
 // 每個 modules/<id>/config.json 就是一個 SDM 主題；資料夾名稱開頭為 "_" 者不載入（範本用）
@@ -104,29 +113,33 @@ function readBody(req, limit = 256 * 1024) {
     req.on('error', reject);
   });
 }
-// 回傳登入的帳號名稱；帳密錯誤回傳 null
-function adminUser(req) {
+// 依帳號清單比對 Basic 驗證；回傳帳號名稱，帳密錯誤回傳 null
+function matchUser(req, list) {
   const h = req.headers.authorization || '';
   if (!h.startsWith('Basic ')) return null;
   const given = Buffer.from(Buffer.from(h.slice(6), 'base64').toString('utf8'));
   let found = null;
-  for (const a of ADMIN_ACCOUNTS) { // 逐一比對，不提早結束，避免時間差洩漏
+  for (const a of list) { // 逐一比對，不提早結束，避免時間差洩漏
     const want = Buffer.from(`${a.user}:${a.pass}`);
     if (given.length === want.length && crypto.timingSafeEqual(given, want)) found = a.user;
   }
   return found;
 }
+const adminUser = req => matchUser(req, ADMIN_ACCOUNTS);
+const staffUser = req => matchUser(req, [...STAFF_ACCOUNTS, ...ADMIN_ACCOUNTS]);
 const isAdmin = req => !!adminUser(req);
 function logAdmin(req, action, detail = '') {
   db.prepare('INSERT INTO admin_log (at, user, action, detail, ip) VALUES (?,?,?,?,?)')
-    .run(new Date().toISOString(), adminUser(req) || '?', action, String(detail).slice(0, 500),
+    .run(new Date().toISOString(), staffUser(req) || '?', action, String(detail).slice(0, 500),
       String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').slice(0, 100));
 }
-function requireAdmin(req, res) {
-  if (isAdmin(req)) return true;
-  send(res, 401, { error: 'unauthorized' }, undefined, { 'WWW-Authenticate': 'Basic realm="SDM Admin", charset="UTF-8"' });
+function deny(res) {
+  send(res, 401, { error: '請輸入帳號密碼' }, undefined, { 'WWW-Authenticate': 'Basic realm="SDM", charset="UTF-8"' });
   return false;
 }
+const requireAdmin = (req, res) => isAdmin(req) || deny(res);
+const requireStaff = (req, res) => !!staffUser(req) || deny(res);
+const staffStepIds = cfg => new Set((cfg.steps || []).filter(s => s.audience === 'staff').map(s => s.id));
 function makeReceipt() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -172,12 +185,13 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
 const csvEsc = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function buildCsv(cfg, rows) {
   const cols = csvColumns(cfg);
-  const head = ['回條編號', '填寫時間', '模組版本', '花費秒數', '來源', ...cols.map(c => c.label)];
+  const head = ['回條編號', '填寫時間', '模組版本', '花費秒數', '來源', '醫護討論時間', '討論帳號', ...cols.map(c => c.label)];
   const lines = [head.map(csvEsc).join(',')];
   for (const r of rows) {
     const ans = JSON.parse(r.answers);
     const t = new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
-    lines.push([r.receipt, t, r.module_version, r.duration_sec, r.source, ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
+    const dt = r.discussed_at ? new Date(r.discussed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '';
+    lines.push([r.receipt, t, r.module_version, r.duration_sec, r.source, dt, r.discussed_by || '', ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
   }
   return '﻿' + lines.join('\r\n'); // BOM 讓 Excel 正確顯示中文
 }
@@ -191,32 +205,38 @@ const ratio = (n, d) => d ? n / d : null;
 function reportMetrics(cfg) {
   const M = []; // { label, s(樣式), f(rows) }
   const A = (r, step) => r.ans[step.id] || {};
+  // 醫護討論才填的項目（audience: staff），分母只算已完成醫護討論的份數
+  const scope = step => step.audience === 'staff' ? rs => rs.filter(r => r.discussed_at) : rs => rs;
+  const push = (step, m) => { const sc = scope(step), f = m.f; M.push({ ...m, f: rs => f(sc(rs)) }); };
   M.push({ label: '填寫份數', f: rs => rs.length });
+  M.push({ label: '完成醫護討論份數', f: rs => rs.filter(r => r.discussed_at).length });
+  M.push({ label: '完成醫護討論比例', s: 'pct', f: rs => ratio(rs.filter(r => r.discussed_at).length, rs.length) });
   M.push({ label: '平均填寫時間（分）', s: 'num', f: rs => { const v = avg(rs.map(r => r.duration_sec).filter(x => x > 0 && x < 7200)); return v == null ? null : v / 60; } });
   for (const step of cfg.steps) {
     if (step.type === 'decision') for (const o of [...cfg.options, ...(step.extraChoices || [])]) {
       const nm = o.short || o.name;
-      M.push({ label: `選擇「${nm}」人數`, f: rs => rs.filter(r => A(r, step).choice === o.id).length });
-      M.push({ label: `選擇「${nm}」比例`, s: 'pct', f: rs => ratio(rs.filter(r => A(r, step).choice === o.id).length, rs.length) });
+      const verb = step.audience === 'staff' ? '共同決定' : '選擇';
+      push(step, { label: `${verb}「${nm}」人數`, f: rs => rs.filter(r => A(r, step).choice === o.id).length });
+      push(step, { label: `${verb}「${nm}」比例`, s: 'pct', f: rs => ratio(rs.filter(r => A(r, step).choice === o.id).length, rs.length) });
     }
   }
   for (const step of cfg.steps) {
     if (step.type === 'checklist' && step.threshold) {
       const hi = r => (A(r, step).checked || []).length >= step.threshold;
-      M.push({ label: `高風險人數（勾選≥${step.threshold}項）`, f: rs => rs.filter(hi).length });
-      M.push({ label: '高風險比例', s: 'pct', f: rs => ratio(rs.filter(hi).length, rs.length) });
+      push(step, { label: `高風險人數（勾選≥${step.threshold}項）`, f: rs => rs.filter(hi).length });
+      push(step, { label: '高風險比例', s: 'pct', f: rs => ratio(rs.filter(hi).length, rs.length) });
     }
     if (step.type === 'quiz') {
       const score = r => step.questions.filter(q => A(r, step)[q.id] === q.answer).length;
-      M.push({ label: `認知平均答對題數（滿分${step.questions.length}）`, s: 'num', f: rs => avg(rs.map(score)) });
-      M.push({ label: '認知全部答對比例', s: 'pct', f: rs => ratio(rs.filter(r => score(r) === step.questions.length).length, rs.length) });
+      push(step, { label: `認知平均答對題數（滿分${step.questions.length}）`, s: 'num', f: rs => avg(rs.map(score)) });
+      push(step, { label: '認知全部答對比例', s: 'pct', f: rs => ratio(rs.filter(r => score(r) === step.questions.length).length, rs.length) });
     }
     if (step.type === 'decision' && step.readiness) {
       const yes = step.readiness.choices[0].value;
-      M.push({ label: '決策準備度全部「是」比例', s: 'pct', f: rs => ratio(rs.filter(r => step.readiness.items.every(it => A(r, step).readiness?.[it.id] === yes)).length, rs.length) });
+      push(step, { label: '決策準備度全部「是」比例', s: 'pct', f: rs => ratio(rs.filter(r => step.readiness.items.every(it => A(r, step).readiness?.[it.id] === yes)).length, rs.length) });
     }
     if (step.type === 'form') for (const f of step.fields.filter(f => f.type === 'scale')) {
-      M.push({ label: `${f.reportLabel || f.label}（平均，${f.min ?? 1}–${f.max ?? 5}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[f.id]).filter(x => typeof x === 'number')) });
+      push(step, { label: `${f.reportLabel || f.label}（平均，${f.min ?? 1}–${f.max ?? 5}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[f.id]).filter(x => typeof x === 'number')) });
     }
   }
   for (const c of (cfg.report?.compare || [])) {
@@ -235,8 +255,8 @@ function buildReport(cfg, dbRows, { from, to, user }) {
   if (months.length > 1) summary.push(line('全部合計', rows));
   // 原始資料（不含個資）
   const cols = csvColumns(cfg, { noSensitive: true });
-  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
-    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, r.source,
+  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已醫護討論', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
+    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, r.source, r.discussed_at ? '是' : '否',
       ...cols.map(c => { const v = c.get(r.ans); return typeof v === 'number' ? v : (v ?? ''); })])];
   const plain = s => String(s || '').replace(/\*\*/g, '');
   const info = [
@@ -250,16 +270,17 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     [],
     [{ v: '指標定義', s: 'bold' }],
     ['月份', '依填寫送出的日期（台灣時間）'],
-    ['比例', '該月份份數為分母'],
+    ['比例', '該月份份數為分母；決定、認知、決策準備度等醫護討論項目，以該月已完成醫護討論的份數為分母'],
     ['平均填寫時間', '從打開網頁到送出；超過 2 小時視為中途離開，不列入平均'],
     ['高風險', '風險自我評估勾選項數達門檻者'],
     ['決策準備度', '準備度題目全部回答「是」者'],
+    ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
     ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
   ];
   return buildXlsx([
     { name: '每月摘要', rows: summary, widths: [12, ...M.map(() => 15)], freeze: 1 },
-    { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, ...cols.map(() => 18)], freeze: 1 },
+    { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, 10, ...cols.map(() => 18)], freeze: 1 },
     { name: '說明', rows: info, widths: [16, 60] }
   ]);
 }
@@ -277,6 +298,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/admin' || p === '/admin/')) {
       if (!requireAdmin(req, res)) return;
       return serveFile(res, PUBLIC_DIR, 'admin.html');
+    }
+    if (req.method === 'GET' && (p === '/staff' || p === '/staff/')) {
+      if (!requireStaff(req, res)) return;
+      return serveFile(res, PUBLIC_DIR, 'staff.html');
+    }
+    if (req.method === 'GET' && /^\/staff\/r\/[\w-]+\/?$/.test(p)) {
+      if (!requireStaff(req, res)) return;
+      return serveFile(res, PUBLIC_DIR, 'sdm.html');
     }
     if (req.method === 'GET' && p.startsWith('/static/')) return serveFile(res, PUBLIC_DIR, p.slice(8));
     // 模組自己的圖片/影片：/modules/<id>/assets/...
@@ -299,6 +328,7 @@ const server = http.createServer(async (req, res) => {
       const cfg = mods[body.moduleId];
       if (!cfg || cfg.enabled === false) return send(res, 400, { error: '模組不存在' });
       if (typeof body.answers !== 'object' || body.answers === null) return send(res, 400, { error: '資料格式錯誤' });
+      for (const k of staffStepIds(cfg)) delete body.answers[k]; // 醫護討論的欄位只能由醫護端填寫
       const decisionStep = (cfg.steps || []).find(s => s.type === 'decision');
       const decision = decisionStep ? body.answers?.[decisionStep.id]?.choice ?? null : null;
       const id = crypto.randomUUID(), receipt = makeReceipt();
@@ -309,6 +339,45 @@ const server = http.createServer(async (req, res) => {
         .run(id, receipt, cfg.id, cfg.version || '', new Date().toISOString(), started && !isNaN(started) ? started.toISOString() : null,
           duration, String(body.source || '').slice(0, 50), decision, JSON.stringify(body.answers), String(req.headers['user-agent'] || '').slice(0, 300));
       return send(res, 201, { ok: true, receipt });
+    }
+
+    // 醫護討論 API（醫護或後台帳號）
+    if (p.startsWith('/api/staff/')) {
+      if (!requireStaff(req, res)) return;
+      if (req.method === 'GET' && p === '/api/staff/me') return send(res, 200, { user: staffUser(req), admin: isAdmin(req) });
+      if (req.method === 'GET' && p === '/api/staff/list') {
+        const mod = url.searchParams.get('module');
+        const days = Math.min(Number(url.searchParams.get('days')) || 14, 366);
+        const since = new Date(Date.now() - days * 86400000).toISOString();
+        const rows = db.prepare('SELECT id, receipt, module_id, created_at, discussed_at, discussed_by, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
+          .all(mod, since).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
+        logAdmin(req, '醫護查看清單', `${mod}，近 ${days} 天，${rows.length} 筆`);
+        return send(res, 200, rows);
+      }
+      m = p.match(/^\/api\/staff\/responses\/([\w-]+)$/);
+      if (m) {
+        const row = db.prepare('SELECT * FROM responses WHERE id=?').get(m[1]);
+        if (!row) return send(res, 404, { error: '找不到這筆資料' });
+        if (req.method === 'GET') {
+          logAdmin(req, '醫護開啟病人資料', row.receipt);
+          const { user_agent, ...rest } = row;
+          return send(res, 200, { ...rest, answers: JSON.parse(row.answers) });
+        }
+        if (req.method === 'PUT') {
+          const cfg = mods[row.module_id];
+          if (!cfg) return send(res, 400, { error: '模組不存在' });
+          const body = JSON.parse(await readBody(req));
+          const allowed = staffStepIds(cfg), answers = JSON.parse(row.answers);
+          for (const [k, v] of Object.entries(body.answers || {})) if (allowed.has(k) && v && typeof v === 'object') answers[k] = v;
+          const decisionStep = cfg.steps.find(s => s.type === 'decision');
+          const decision = decisionStep ? answers[decisionStep.id]?.choice ?? null : null;
+          db.prepare('UPDATE responses SET answers=?, decision=?, discussed_at=?, discussed_by=? WHERE id=?')
+            .run(JSON.stringify(answers), decision, new Date().toISOString(), staffUser(req), row.id);
+          logAdmin(req, '醫護儲存討論結果', row.receipt);
+          return send(res, 200, { ok: true });
+        }
+      }
+      return send(res, 404, { error: 'not found' });
     }
 
     // 後台 API（需帳密）
@@ -374,5 +443,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`SDM 平台已啟動： http://localhost:${PORT}`);
   console.log(`後台：           http://localhost:${PORT}/admin  （帳號：${ADMIN_ACCOUNTS.map(a => a.user).join('、')}）`);
+  console.log(`醫護討論：       http://localhost:${PORT}/staff  （帳號：${[...STAFF_ACCOUNTS, ...ADMIN_ACCOUNTS].map(a => a.user).join('、')}）`);
   console.log(`已載入模組：     ${Object.keys(getModules()).join(', ') || '（無）'}`);
 });

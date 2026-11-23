@@ -55,11 +55,14 @@
     const n = rows.length;
     const durs = rows.map(r => r.duration_sec).filter(x => x > 0 && x < 7200);
     const avgDur = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length / 60 * 10) / 10 : '—';
+    const done = rows.filter(r => r.discussed_at), nd = done.length;
     const quiz = stepsOf('quiz')[0];
-    const avgQuiz = quiz && n ? (rows.reduce((a, r) => a + quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length, 0) / n).toFixed(1) + ` / ${quiz.questions.length}` : '—';
+    const qr = quiz?.audience === 'staff' ? done : rows;
+    const avgQuiz = quiz && qr.length ? (qr.reduce((a, r) => a + quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length, 0) / qr.length).toFixed(1) + ` / ${quiz.questions.length}` : '—';
     const dec = stepsOf('decision')[0];
-    const k = [['填寫份數', n], ['平均填寫時間（分）', avgDur], ['認知平均答對', avgQuiz]];
-    if (dec) for (const o of allOptions(dec)) k.push([`選擇「${strip(o.short || o.name)}」`, `${pct(rows.filter(r => A(r, dec).choice === o.id).length, n)}%`]);
+    const dr = dec?.audience === 'staff' ? done : rows;
+    const k = [['填寫份數', n], ['已完成醫護討論', `${nd}（${pct(nd, n)}%）`], ['平均填寫時間（分）', avgDur], ['認知平均答對', avgQuiz]];
+    if (dec) for (const o of allOptions(dec)) k.push([`共同決定「${strip(o.short || o.name)}」`, dr.length ? `${pct(dr.filter(r => A(r, dec).choice === o.id).length, dr.length)}%` : '—']);
     const chk = stepsOf('checklist')[0];
     if (chk?.threshold) k.push(['高風險比例', `${pct(rows.filter(r => (A(r, chk).checked || []).length >= chk.threshold).length, n)}%`]);
     $('#kpis').innerHTML = k.map(([l, v]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
@@ -76,31 +79,34 @@
   }
 
   function renderCharts() {
-    const n = rows.length, out = [];
+    const total = rows.length, out = [];
     for (const s of cfg.steps) {
+      // 醫護討論項目（audience: staff）只統計已完成討論者
+      const rs = s.audience === 'staff' ? rows.filter(r => r.discussed_at) : rows, n = rs.length;
+      const tag = s.audience === 'staff' ? `（已討論 ${n} 人）` : '';
       if (s.type === 'decision') {
-        out.push(panel('最後決定', barRows(allOptions(s).map(o => [strip(o.name), rows.filter(r => A(r, s).choice === o.id).length]), n)));
-        if (s.readiness) out.push(panel('決策準備度（回答「是」的比例）', barRows(s.readiness.items.map(it => [it.text, rows.filter(r => A(r, s).readiness?.[it.id] === s.readiness.choices[0].value).length]), n)));
+        out.push(panel('最後共同決定' + tag, barRows(allOptions(s).map(o => [strip(o.name), rs.filter(r => A(r, s).choice === o.id).length]), n)));
+        if (s.readiness) out.push(panel('決策準備度（回答「是」的比例）' + tag, barRows(s.readiness.items.map(it => [it.text, rs.filter(r => A(r, s).readiness?.[it.id] === s.readiness.choices[0].value).length]), n)));
       }
       if (s.type === 'checklist') {
-        const items = s.items.map(it => [it.text, rows.filter(r => (A(r, s).checked || []).includes(it.id)).length]).sort((a, b) => b[1] - a[1]);
+        const items = s.items.map(it => [it.text, rs.filter(r => (A(r, s).checked || []).includes(it.id)).length]).sort((a, b) => b[1] - a[1]);
         out.push(panel(`${strip(s.title)}（各項勾選率）`, barRows(items, n)));
       }
-      if (s.type === 'quiz') out.push(panel(`${strip(s.title)}（各題答對率）`, barRows(s.questions.map((q, i) => [`${i + 1}. ${strip(q.text)}`, rows.filter(r => A(r, s)[q.id] === q.answer).length]), n)));
-      if (s.type === 'preference') out.push(panel(strip(s.title), stackRows(s.items.map(it => [strip(it.text), s.scale.map(sc => rows.filter(r => A(r, s)[it.id] === sc.value).length), n]), s.scale)));
+      if (s.type === 'quiz') out.push(panel(`${strip(s.title)}（各題答對率）${tag}`, barRows(s.questions.map((q, i) => [`${i + 1}. ${strip(q.text)}`, rs.filter(r => A(r, s)[q.id] === q.answer).length]), n)));
+      if (s.type === 'preference') out.push(panel(strip(s.title) + tag, stackRows(s.items.map(it => [strip(it.text), s.scale.map(sc => rs.filter(r => A(r, s)[it.id] === sc.value).length), n]), s.scale)));
       if (s.type === 'form') {
         const scales = s.fields.filter(f => f.type === 'scale');
         if (scales.length) out.push(panel(`${strip(s.title)}（平均分數）`, barRows(scales.map(f => {
-          const v = rows.map(r => A(r, s)[f.id]).filter(x => typeof x === 'number');
+          const v = rs.map(r => A(r, s)[f.id]).filter(x => typeof x === 'number');
           const avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
           return [strip(f.label), avg, `${v.length ? avg.toFixed(2) : '—'} / ${f.max ?? 5}`];
         }), Math.max(...scales.map(f => f.max ?? 5)))));
         for (const f of s.fields.filter(f => (f.type === 'radio' || f.type === 'checkbox') && !f.sensitive)) {
-          out.push(panel(strip(f.label), barRows(f.options.map(o => [o.label, rows.filter(r => { const v = A(r, s)[f.id]; return Array.isArray(v) ? v.includes(o.value) : v === o.value; }).length]), n)));
+          out.push(panel(strip(f.label), barRows(f.options.map(o => [o.label, rs.filter(r => { const v = A(r, s)[f.id]; return Array.isArray(v) ? v.includes(o.value) : v === o.value; }).length]), n)));
         }
       }
     }
-    $('#charts').innerHTML = n ? out.join('') : '<div class="panel muted">尚無資料</div>';
+    $('#charts').innerHTML = total ? out.join('') : '<div class="panel muted">尚無資料</div>';
   }
   const panel = (t, body) => `<div class="panel"><h2>${esc(t)}</h2>${body}</div>`;
 
@@ -109,12 +115,13 @@
     const basic = cfg.steps.find(s => s.type === 'form');
     const idCols = (basic?.fields || []).filter(f => f.sensitive || ['age', 'sex'].includes(f.id)).slice(0, 4);
     const dec = stepsOf('decision')[0], quiz = stepsOf('quiz')[0], chk = stepsOf('checklist')[0];
-    const head = ['填寫時間', '回條編號', ...idCols.map(f => f.label), chk && '風險項數', quiz && '答對', dec && '決定', ''].filter(x => x !== undefined && x !== null && x !== false);
+    const head = ['填寫時間', '回條編號', ...idCols.map(f => f.label), chk && '風險項數', '醫護討論', quiz && '答對', dec && '決定', ''].filter(x => x !== undefined && x !== null && x !== false);
     $('#cnt').textContent = `共 ${rows.length} 筆`;
     $('#tbl').innerHTML = `<thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>
       <td>${esc(fmtTime(r.created_at))}</td><td>${esc(r.receipt)}</td>
       ${idCols.map(f => `<td>${esc(labelOf(f.options, A(r, basic)[f.id]))}</td>`).join('')}
       ${chk ? `<td>${(A(r, chk).checked || []).length}</td>` : ''}
+      <td>${r.discussed_at ? `✅ ${esc(r.discussed_by || '')}` : '<span class="muted">待討論</span>'}</td>
       ${quiz ? `<td>${quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length}/${quiz.questions.length}</td>` : ''}
       ${dec ? `<td>${esc(strip(allOptions(dec).find(o => o.id === A(r, dec).choice)?.short || allOptions(dec).find(o => o.id === A(r, dec).choice)?.name || ''))}</td>` : ''}
       <td><button class="link" data-view="${i}">詳細</button>　<button class="link del" data-del="${esc(r.id)}">刪除</button></td></tr>`).join('')}</tbody>`;
@@ -127,7 +134,7 @@
 
   function showDetail(r) {
     const kv = (k, v) => `<div class="kv"><div class="muted">${esc(strip(k))}</div><div>${esc(v ?? '')}</div></div>`;
-    let html = kv('填寫時間', fmtTime(r.created_at)) + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
+    let html = kv('填寫時間', fmtTime(r.created_at)) + kv('醫護討論', r.discussed_at ? `${fmtTime(r.discussed_at)}（${r.discussed_by || ''}）` : '尚未討論') + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
     for (const s of cfg.steps) {
       const a = A(r, s);
       if (s.type === 'form') for (const f of s.fields) { const v = a[f.id]; html += kv(f.label, Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : labelOf(f.options, v)); }

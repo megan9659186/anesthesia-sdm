@@ -8,7 +8,7 @@
 需要 Node.js 22.5 以上（使用內建 SQLite，**不需要 `npm install`**、不需要連外網）。
 
 ```bash
-ADMIN_ACCOUNTS="megan:強密碼1,director:強密碼2" npm start
+ADMIN_ACCOUNTS="megan:強密碼1,director:強密碼2" STAFF_ACCOUNTS="drwang:強密碼3,nurse01:強密碼4" npm start
 ```
 
 | 網址 | 用途 |
@@ -16,19 +16,22 @@ ADMIN_ACCOUNTS="megan:強密碼1,director:強密碼2" npm start
 | `http://伺服器:3000/` | 主題列表 |
 | `http://伺服器:3000/sdm/remimazolam` | Remimazolam SDM（病人端） |
 | `http://伺服器:3000/sdm/remimazolam?src=opd` | 加上 `src` 可追蹤來源（例如 opd 門診、ward 病房、qr 海報 QR code） |
+| `http://伺服器:3000/staff` | 醫護討論頁（`STAFF_ACCOUNTS` 與 `ADMIN_ACCOUNTS` 的帳號能登入） |
 | `http://伺服器:3000/admin` | 後台（只有 `ADMIN_ACCOUNTS` 裡的帳號能登入） |
 
 環境變數：
 - `PORT`：埠號，預設 3000
 - `ADMIN_ACCOUNTS`：後台帳號，格式 `帳號:密碼`，多組用逗號分隔，例如 `megan:密碼1,director:密碼2`。**上線前務必設定，密碼至少 8 碼。**
   （舊寫法 `ADMIN_USER` / `ADMIN_PASSWORD` 仍可用，只能設一組）
+- `STAFF_ACCOUNTS`：醫護討論頁帳號（麻醉醫師、麻醉護理師），格式同上。這些帳號**不能**進後台
 
 ## 誰可以看到什麼
 
-| | 病人端（填寫 SDM） | 後台（統計、回條、個資） |
-|---|---|---|
-| 病人、家屬、任何人 | ✅ 打開網址即可填寫，不用登入 | ❌ |
-| `ADMIN_ACCOUNTS` 裡的帳號 | ✅ | ✅ 需輸入帳號密碼 |
+| | 病人端 | 醫護討論頁 | 後台 |
+|---|---|---|---|
+| 病人、家屬、任何人 | ✅ 打開網址即可填寫，不用登入 | ❌ | ❌ |
+| `STAFF_ACCOUNTS`（醫護） | ✅ | ✅ | ❌ |
+| `ADMIN_ACCOUNTS`（本人、主管） | ✅ | ✅ | ✅ |
 
 要新增或移除後台人員：修改 `ADMIN_ACCOUNTS` 後重新啟動伺服器。
 
@@ -45,6 +48,17 @@ sdm-platform/
     │   └── assets/           ← 圖片、影片、logo
     └── _template/            ← 新主題範本（底線開頭的資料夾不會上線）
 ```
+
+## 醫病共享決策流程
+
+1. **病人／家屬**在家或候診時打開病人端，閱讀衛教、填基本資料與風險評估，送出後得到「回條編號」
+2. **醫護人員**登入 `/staff`，在病人清單點選病人（可搜尋回條編號或姓名），先看「病人填寫的內容」：
+   想問醫師的問題、風險勾選、基本資料
+3. 醫護人員帶病人走完討論頁面（研究數據、認知確認、在意的事、共同決定與決策準備度、討論紀錄），按「儲存討論結果」
+4. 後台與每月報表會統計「完成醫護討論比例」；決定、認知等討論項目以已討論的份數為分母
+
+config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁，不會出現在病人端；
+病人端送出的資料也不能填寫這些頁面的欄位。
 
 ## 新增一個 SDM 主題
 
@@ -63,7 +77,7 @@ sdm-platform/
 | type | 用途 | 後台自動統計 |
 |---|---|---|
 | `content` | 衛教內容（文字、清單、提醒框、表格、流程、圖片、影片、文獻） | — |
-| `form` | 填答欄位：`text` `tel` `number` `date` `textarea` `radio` `checkbox` `scale`（1–5 分） | 單選/複選分布、量表平均 |
+| `form` | 填答欄位：`text` `tel` `number` `monthday`（月／日選單）`date` `textarea` `radio` `checkbox` `scale`（1–5 分） | 單選/複選分布、量表平均 |
 | `checklist` | 勾選清單，可設門檻 `threshold`（例如 ≥3 項為高風險） | 各項勾選率、達門檻比例 |
 | `options` | 選項介紹卡（內容取自最上方 `options`） | — |
 | `compare` | 選項比較表（`better` 標出較佳者，手機上自動變卡片） | — |
@@ -72,7 +86,8 @@ sdm-platform/
 | `decision` | 最後決定＋決策準備度 | 決定分布、準備度 |
 | `summary` | 確認送出，產生回條編號（可列印） | — |
 
-文字中可用 `**粗體**`；欄位加 `"sensitive": true` 會標示為個資。
+文字中可用 `**粗體**`；欄位加 `"sensitive": true` 會標示為個資；頁面加 `"audience": "staff"` 只給醫護討論頁使用；
+`speak` 是按「朗讀」時念的內容。
 
 ## 後台功能
 
