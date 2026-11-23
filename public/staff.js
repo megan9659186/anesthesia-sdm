@@ -17,6 +17,7 @@
     const last = store.get('sdm:staff:mod'); if (last && mods.some(m => m.id === last)) $('#mod').value = last;
     $('#mod').onchange = () => { store.set('sdm:staff:mod', $('#mod').value); load(); };
     $('#days').onchange = load;
+    $('#exam').onchange = () => { if ($('#exam').value !== 'all' && Number($('#days').value) < 90) $('#days').value = '90'; load(); };
     $('#q').oninput = draw;
     document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
       filter = b.dataset.f;
@@ -38,7 +39,11 @@
     const dec = cfg.steps.find(s => s.type === 'decision');
     const field = id => basic?.fields.find(f => f.id === id);
     const q = $('#q').value.trim().toLowerCase();
-    const list = rows.filter(r => filter === 'all' || (filter === 'done') === !!r.discussed_at)
+    // 檢查日期（月/日）比對：今天、明天、後天
+    const ex = $('#exam').value;
+    const md = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getMonth() + 1}/${d.getDate()}`; };
+    const examOk = r => { const v = r.answers[basic?.id]?.examDate; return ex === 'all' || (ex === 'none' ? !v : v === md(Number(ex))); };
+    const list = rows.filter(examOk).filter(r => filter === 'all' || (filter === 'done') === !!r.discussed_at)
       .filter(r => { const b = r.answers[basic?.id] || {}; return !q || r.receipt.toLowerCase().includes(q) || String(b.name || '').toLowerCase().includes(q) || String(b.idLast4 || '') === q; });
     const todo = rows.filter(r => !r.discussed_at).length;
     $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆`;

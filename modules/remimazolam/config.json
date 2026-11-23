@@ -1,7 +1,7 @@
 {
   "version": "0.1.0",
   "enabled": true,
-  "draft": true,
+  "draft": false,
   "hospital": "花蓮慈濟醫院",
   "department": "麻醉部",
   "logo": "logo-white.png",
@@ -83,11 +83,11 @@
       "title": "檢查者基本資料",
       "intro": "請先閱讀個人資料蒐集告知事項並勾選同意，再填寫資料。標示 * 為必填。",
       "fields": [
-        {"id": "consent", "label": "個人資料蒐集告知事項", "type": "consent", "required": true, "reportLabel": "同意個資蒐集", "agreeText": "我已閱讀並**同意**上述個人資料蒐集告知事項", "notice": ["**（草稿，正式使用前請本院個資窗口確認）**", "**蒐集機關**：佛教慈濟醫療財團法人花蓮慈濟醫院 麻醉部。", "**蒐集目的**：提供胃大腸鏡檢查鎮靜麻醉的醫療照護、醫病共享決策，以及醫療品質改善。", "**蒐集的資料**：姓名、身分證字號後四碼、聯絡電話、年齡、性別、檢查時間，以及您在本工具中的回答。", "**利用方式**：僅限本院醫療團隊於院內使用。統計分析時，會以去除個人識別的方式呈現，不會公開您的身分。", "**保存期間**：依本院相關規定保存。", "**您的權利**：依個人資料保護法第 3 條，您可以向本院麻醉部申請查詢、閱覽、複製、補充或更正、停止蒐集處理利用，或刪除您的個人資料。", "**不提供的影響**：您可以選擇不填寫本工具，不影響您的醫療權益；您仍可直接向醫護人員詢問麻醉相關問題。"]},
+        {"id": "consent", "label": "個人資料蒐集告知事項", "type": "consent", "required": true, "reportLabel": "同意個資蒐集", "agreeText": "我已閱讀並**同意**上述個人資料蒐集告知事項", "notice": ["**蒐集機關**：佛教慈濟醫療財團法人花蓮慈濟醫院 麻醉部。", "**蒐集目的**：提供胃大腸鏡檢查鎮靜麻醉的醫療照護、醫病共享決策，以及醫療品質改善。", "**蒐集的資料**：姓名、身分證字號後四碼、聯絡電話、年齡、性別、檢查時間，以及您在本工具中的回答。", "**利用方式**：僅限本院醫療團隊於院內使用。統計分析時，會以去除個人識別的方式呈現，不會公開您的身分。", "**保存期間**：依本院相關規定保存。", "**您的權利**：依個人資料保護法第 3 條，您可以向本院麻醉部申請查詢、閱覽、複製、補充或更正、停止蒐集處理利用，或刪除您的個人資料。", "**不提供的影響**：您可以選擇不填寫本工具，不影響您的醫療權益；您仍可直接向醫護人員詢問麻醉相關問題。"]},
         { "id": "name", "label": "姓名", "type": "text", "required": true, "sensitive": true, "mask": "name", "help": "請填寫檢查者的真實姓名。" },
         { "id": "idLast4", "label": "身分證字號後四碼", "type": "text", "required": true, "sensitive": true, "placeholder": "例：6789", "inputmode": "numeric", "maxlength": 4, "pattern": "^[0-9]{4}$", "patternMsg": "身分證字號後四碼請填 4 個數字" },
         { "id": "phone", "label": "聯絡電話或手機", "type": "tel", "sensitive": true },
-        { "id": "anesthesiologist", "label": "麻醉醫師", "type": "text" },
+        { "id": "examDoctor", "label": "檢查醫師", "type": "text" },
         { "id": "education", "label": "填寫者教育程度", "type": "radio", "options": [
           { "value": "none", "label": "不識字" },
           { "value": "elementary", "label": "國小" },
@@ -231,6 +231,18 @@
     },
 
     {
+      "id": "questions",
+      "type": "form",
+      "nav": "想問的問題",
+      "speak": "如果您有想問麻醉醫師或護理師的問題，例如：平常吃的藥要不要停、費用怎麼付，可以寫在這裡。沒有的話，直接按「下一步」。",
+      "title": "有沒有想問的問題？",
+      "intro": "醫護人員和您討論前，會先看到您寫的問題。沒有的話可以直接按「下一步」。",
+      "fields": [
+        { "id": "question", "label": "想問麻醉醫師或護理師的問題（選填）", "type": "textarea", "placeholder": "例如：我平常吃的藥需要停嗎？" }
+      ]
+    },
+
+    {
       "id": "evidence",
       "audience": "staff",
       "type": "content",
@@ -347,19 +359,19 @@
 
     {
       "id": "evaluation",
+      "audience": "staff",
       "type": "form",
       "nav": "成效評估",
-      "speak": "最後，請告訴我們這份工具對您有沒有幫助。每一題請點選一到五分，一分是完全沒有，五分是非常多。最後一格可以寫下想問麻醉醫師的問題。完成後，請按「下一步」。",
+      "speak": "最後，請告訴我們這份工具和這次討論對您有沒有幫助。每一題請點選一到五分，一分是完全沒有，五分是非常多。完成後，請按「下一步」。",
       "title": "這份工具對您有幫助嗎？",
-      "intro": "請圈選最符合您感受的數字（1 = 完全沒有，5 = 非常多）。",
+      "intro": "討論結束後，請病人（或家屬）填寫。請圈選最符合您感受的數字（1 = 完全沒有，5 = 非常多）。",
       "fields": [
         { "id": "e1", "reportLabel": "了解藥物並幫助做決定", "label": "這份決策工具讓您了解鎮靜麻醉藥物，並幫助您能做出決定？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
         { "id": "e2", "reportLabel": "幫助思考優缺點", "label": "這份決策工具能幫助您思考鎮靜麻醉藥物的優點及缺點？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
         { "id": "e3", "reportLabel": "知道麻醉風險考量", "label": "這份決策工具幫助您知道，麻醉風險有哪些考量，對您做決定來說是很重要的？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
         { "id": "e4", "reportLabel": "能跟醫師說出在意的事", "label": "這份決策工具讓您了解麻醉認知及風險，可以跟醫生講您最在意的是什麼？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
         { "id": "anxietyBefore", "reportLabel": "SDM 前焦慮程度", "label": "還沒有進行這次「醫病共享決策」前，面對目前的醫療問題，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "anxietyAfter", "reportLabel": "SDM 後焦慮程度", "label": "經過這次醫病共享決策後，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" },
-        { "id": "question", "label": "還有什麼想問麻醉醫師的嗎？（選填）", "type": "textarea" }
+        { "id": "anxietyAfter", "reportLabel": "SDM 後焦慮程度", "label": "經過這次醫病共享決策後，您的焦慮程度？", "type": "scale", "required": true, "min": 1, "max": 5, "minLabel": "完全沒有", "maxLabel": "非常多" }
       ]
     },
 

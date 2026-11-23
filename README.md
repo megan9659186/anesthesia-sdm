@@ -121,6 +121,14 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 報表指標依 config 自動產生，新主題不用改程式。成效評估欄位可加 `reportLabel` 設定報表上的短名稱；
 `report.compare` 可設定「前後差值」指標（例如焦慮下降）。
 
+## 預覽與試用工具
+
+| 指令 | 產生 |
+|---|---|
+| `python3 tools/build-preview.py remimazolam` | 病人端單檔預覽（送出不存檔） |
+| `python3 tools/build-staff-preview.py remimazolam` | 醫護討論頁單檔預覽（範例病人） |
+| `python3 tools/build-trial.py remimazolam` | 試用版：病人端＋醫護討論頁合一，發布到 claude.ai 並開啟 db 能力後資料會真的儲存（只供試用流程，請用假資料） |
+
 ## 上線前注意（個資）
 
 本工具會蒐集姓名、身分證字號後四碼、電話等個資（已不收完整身分證字號）：

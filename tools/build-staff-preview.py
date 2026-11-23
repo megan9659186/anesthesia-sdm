@@ -31,19 +31,18 @@ sdm_js = (root/'public'/'sdm.js').read_text('utf8')
 from datetime import datetime, timedelta, timezone
 now = datetime.now(timezone.utc)
 iso = lambda h: (now - timedelta(hours=h)).isoformat()
+md = lambda n: (lambda d: f'{d.month}/{d.day}')(datetime.now(timezone(timedelta(hours=8))) + timedelta(days=n))
 samples = [
   { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(1), 'discussed_at': None, 'discussed_by': None, 'decision': None,
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'relation': 'family', 'patientType': 'opd', 'examDate': '12/5', 'examTime': 'am',
-                            'education': 'elementary', 'prevAnesthesia': 'no', 'anesthesiologist': '' },
+    'answers': { 'basic': { 'consent': True, 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'relation': 'family', 'patientType': 'opd', 'examDate': md(0), 'examTime': 'am',
+                            'education': 'elementary', 'prevAnesthesia': 'no', 'examDoctor': '' },
                  'risk': { 'checked': ['age65', 'cv', 'osa', 'female', 'anxious'] },
-                 'evaluation': { 'e1': 4, 'e2': 4, 'e3': 5, 'e4': 4, 'anxietyBefore': 4, 'anxietyAfter': 3,
-                                 'question': '我媽媽有在吃抗凝血劑，檢查前需要停藥嗎？自費 1,800 元可以刷卡嗎？' } } },
+                 'questions': { 'question': '我媽媽有在吃抗凝血劑，檢查前需要停藥嗎？自費 1,800 元可以刷卡嗎？' } } },
   { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'discussed_at': None, 'discussed_by': None, 'decision': None,
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人乙', 'idLast4': '1234', 'age': 45, 'sex': 'M', 'relation': 'self', 'patientType': 'opd', 'examDate': '12/6', 'examTime': 'pm' },
-                 'risk': { 'checked': ['nonSmoker'] },
-                 'evaluation': { 'e1': 3, 'e2': 3, 'e3': 3, 'e4': 3, 'anxietyBefore': 2, 'anxietyAfter': 2 } } },
+    'answers': { 'basic': { 'consent': True, 'name': '範例病人乙', 'idLast4': '1234', 'age': 45, 'sex': 'M', 'relation': 'self', 'patientType': 'opd', 'examDate': md(1), 'examTime': 'pm' },
+                 'risk': { 'checked': ['nonSmoker'] } } },
   { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'discussed_at': iso(24), 'discussed_by': 'drwang', 'decision': 'remimazolam',
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'relation': 'self', 'patientType': 'ipd', 'examDate': '11/24', 'examTime': 'am' },
+    'answers': { 'basic': { 'consent': True, 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'relation': 'self', 'patientType': 'ipd', 'examDate': md(-1), 'examTime': 'am' },
                  'risk': { 'checked': ['age65', 'chronic', 'cv'] },
                  'decision': { 'choice': 'remimazolam', 'readiness': { 'sure1': 'yes', 'sure2': 'yes', 'sure3': 'yes', 'sure4': 'yes' } } } },
 ]

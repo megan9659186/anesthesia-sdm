@@ -58,7 +58,13 @@ body::before {
   white-space: nowrap; overflow: hidden; text-overflow: clip;
   font-family: "SDM Title Kai", "LXGW WenKai TC", "BiauKai", "標楷體", "DFKai-SB", serif;
 }
-@media (max-width: 760px) { .topbar .org { display: none; } }
+/* 窄螢幕（手機）：楷書標題移到 logo 下方，獨立一行 */
+@media (max-width: 760px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 2px; }
+  .topbar .logo { flex: 1 1 0; min-width: 0; height: 50px; }  /* logo 可縮小，讓 logo 和兩個按鈕留在同一行 */
+  .topbar .org { order: 10; flex: 1 0 100%; }
+  .topbar .org b { font-size: clamp(20px, 6vw, 26px); }
+}
 @media (max-width: 520px) {
   .topbar-inner { gap: 6px; }
   .topbar .logo { height: 50px; margin-right: auto; }
