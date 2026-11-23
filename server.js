@@ -20,6 +20,49 @@ const parseAccounts = str => String(str || '').split(',').map(s => s.trim()).fil
 const ADMIN_ACCOUNTS = parseAccounts(process.env.ADMIN_ACCOUNTS
   || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`);
 const STAFF_ACCOUNTS = parseAccounts(process.env.STAFF_ACCOUNTS);
+
+// ---------- 院內 IP 限制（醫護討論頁、後台）----------
+// INTERNAL_IPS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"（逗號分隔，可寫單一 IP 或 CIDR）
+// 沒設定時不限制（啟動時會提醒）。放在 nginx 等反向代理後面時，設 TRUST_PROXY=1 才會用 X-Forwarded-For 判斷真實來源
+const INTERNAL_IPS = String(process.env.INTERNAL_IPS || '').split(',').map(s => s.trim()).filter(Boolean);
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const ipv4ToInt = ip => { const p = ip.split('.').map(Number); return p.length === 4 && p.every(n => Number.isInteger(n) && n >= 0 && n <= 255) ? ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0 : null; };
+const normIp = ip => String(ip || '').trim().replace(/^::ffff:/i, '');
+function clientIp(req) {
+  if (TRUST_PROXY && req.headers['x-forwarded-for']) return normIp(String(req.headers['x-forwarded-for']).split(',')[0]);
+  return normIp(req.socket.remoteAddress);
+}
+function ipAllowed(ip) {
+  if (!INTERNAL_IPS.length) return true;
+  const n = ipv4ToInt(ip);
+  return INTERNAL_IPS.some(rule => {
+    const [base, bits] = rule.split('/');
+    if (bits === undefined) return normIp(base) === ip;
+    const b = ipv4ToInt(base), k = Number(bits);
+    if (n === null || b === null || !(k >= 0 && k <= 32)) return false;
+    const mask = k === 0 ? 0 : (~0 << (32 - k)) >>> 0;
+    return ((n & mask) >>> 0) === ((b & mask) >>> 0);
+  });
+}
+const isInternalPath = p => /^\/(admin|staff)(\/|$)/.test(p) || /^\/api\/(admin|staff)\//.test(p);
+if (!INTERNAL_IPS.length) console.warn('⚠️  未設定 INTERNAL_IPS：醫護討論頁與後台目前不限院內連線，正式上線前請設定');
+
+// ---------- 姓名遮罩（後台、匯出用）----------
+// config 欄位加 "mask": "name"：陳曉明 → 陳Ｏ明、王明 → 王Ｏ、歐陽小芬 → 歐ＯＯ芬
+function maskName(v) {
+  const c = [...String(v ?? '').trim()];
+  if (c.length <= 1) return c.join('');
+  if (c.length === 2) return c[0] + 'Ｏ';
+  return c[0] + 'Ｏ'.repeat(c.length - 2) + c[c.length - 1];
+}
+function maskAnswers(cfg, answers) {
+  const a = JSON.parse(JSON.stringify(answers || {}));
+  for (const step of cfg?.steps || []) {
+    if (step.type !== 'form') continue;
+    for (const f of step.fields) if (f.mask === 'name' && a[step.id]?.[f.id]) a[step.id][f.id] = maskName(a[step.id][f.id]);
+  }
+  return a;
+}
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MODULES_DIR = path.join(ROOT, 'modules');
@@ -131,7 +174,7 @@ const isAdmin = req => !!adminUser(req);
 function logAdmin(req, action, detail = '') {
   db.prepare('INSERT INTO admin_log (at, user, action, detail, ip) VALUES (?,?,?,?,?)')
     .run(new Date().toISOString(), staffUser(req) || '?', action, String(detail).slice(0, 500),
-      String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').slice(0, 100));
+      clientIp(req).slice(0, 100));
 }
 function deny(res) {
   send(res, 401, { error: '請輸入帳號密碼' }, undefined, { 'WWW-Authenticate': 'Basic realm="SDM", charset="UTF-8"' });
@@ -158,6 +201,7 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
     const A = a => a?.[step.id] || {};
     if (step.type === 'form') for (const f of step.fields) {
       if (noSensitive && f.sensitive) continue;
+      if (f.type === 'consent') { cols.push({ label: f.reportLabel || '同意個資蒐集', get: a => A(a)[f.id] === true ? '同意' : '' }); continue; }
       cols.push({ label: f.label, get: a => { const v = A(a)[f.id]; return Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : (f.options ? labelOf(f.options, v) : v); } });
     }
     if (step.type === 'checklist') {
@@ -188,7 +232,7 @@ function buildCsv(cfg, rows) {
   const head = ['回條編號', '填寫時間', '模組版本', '花費秒數', '來源', '醫護討論時間', '討論帳號', ...cols.map(c => c.label)];
   const lines = [head.map(csvEsc).join(',')];
   for (const r of rows) {
-    const ans = JSON.parse(r.answers);
+    const ans = maskAnswers(cfg, JSON.parse(r.answers));
     const t = new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
     const dt = r.discussed_at ? new Date(r.discussed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '';
     lines.push([r.receipt, t, r.module_version, r.duration_sec, r.source, dt, r.discussed_by || '', ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
@@ -246,7 +290,7 @@ function reportMetrics(cfg) {
   return M;
 }
 function buildReport(cfg, dbRows, { from, to, user }) {
-  const rows = dbRows.map(r => ({ ...r, ans: JSON.parse(r.answers), month: monthOf(r.created_at) }));
+  const rows = dbRows.map(r => ({ ...r, ans: maskAnswers(cfg, JSON.parse(r.answers)), month: monthOf(r.created_at) }));
   const months = [...new Set(rows.map(r => r.month))].sort();
   const M = reportMetrics(cfg);
   const head = ['月份', ...M.map(m => m.label)].map(v => ({ v, s: 'head' }));
@@ -292,6 +336,13 @@ const server = http.createServer(async (req, res) => {
     const p = decodeURIComponent(url.pathname);
     const mods = getModules();
 
+    // 醫護討論頁、後台：只允許院內 IP
+    if (isInternalPath(p) && !ipAllowed(clientIp(req))) {
+      return send(res, 403, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>僅限院內使用</title>
+        <div style="font:18px/1.7 system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 16px;text-align:center">
+        <h1 style="font-size:24px">此頁面僅限院內網路使用</h1><p>請在醫院內的電腦或院內 Wi-Fi 開啟。如有問題請洽資訊室。</p></div>`, 'text/html; charset=utf-8');
+    }
+
     // 病人端頁面
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, PUBLIC_DIR, 'index.html');
     if (req.method === 'GET' && /^\/sdm\/[\w-]+\/?$/.test(p)) return serveFile(res, PUBLIC_DIR, 'sdm.html');
@@ -329,6 +380,13 @@ const server = http.createServer(async (req, res) => {
       if (!cfg || cfg.enabled === false) return send(res, 400, { error: '模組不存在' });
       if (typeof body.answers !== 'object' || body.answers === null) return send(res, 400, { error: '資料格式錯誤' });
       for (const k of staffStepIds(cfg)) delete body.answers[k]; // 醫護討論的欄位只能由醫護端填寫
+      for (const step of cfg.steps.filter(s => s.type === 'form' && s.audience !== 'staff')) {
+        for (const f of step.fields) {
+          const v = body.answers[step.id]?.[f.id];
+          if (f.type === 'consent' && f.required && v !== true) return send(res, 400, { error: '需要同意個人資料蒐集告知事項才能送出' });
+          if (f.pattern && v != null && v !== '' && !new RegExp(f.pattern).test(String(v))) return send(res, 400, { error: `「${f.label}」格式不正確` });
+        }
+      }
       const decisionStep = (cfg.steps || []).find(s => s.type === 'decision');
       const decision = decisionStep ? body.answers?.[decisionStep.id]?.choice ?? null : null;
       const id = crypto.randomUUID(), receipt = makeReceipt();
@@ -400,7 +458,7 @@ const server = http.createServer(async (req, res) => {
         if (from) { sql += ' AND created_at >= ?'; args.push(new Date(from).toISOString()); }
         if (to) { sql += ' AND created_at < ?'; args.push(new Date(new Date(to).getTime() + 86400000).toISOString()); }
         sql += ' ORDER BY created_at DESC';
-        const rows = db.prepare(sql).all(...args).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
+        const rows = db.prepare(sql).all(...args).map(r => ({ ...r, answers: maskAnswers(mods[mod], JSON.parse(r.answers)) }));
         logAdmin(req, '查看資料', `${mod}，${rows.length} 筆`);
         return send(res, 200, rows);
       }
@@ -444,5 +502,6 @@ server.listen(PORT, HOST, () => {
   console.log(`SDM 平台已啟動： http://localhost:${PORT}`);
   console.log(`後台：           http://localhost:${PORT}/admin  （帳號：${ADMIN_ACCOUNTS.map(a => a.user).join('、')}）`);
   console.log(`醫護討論：       http://localhost:${PORT}/staff  （帳號：${[...STAFF_ACCOUNTS, ...ADMIN_ACCOUNTS].map(a => a.user).join('、')}）`);
+  if (INTERNAL_IPS.length) console.log(`院內 IP 限制：   ${INTERNAL_IPS.join('、')}${TRUST_PROXY ? '（使用 X-Forwarded-For）' : ''}`);
   console.log(`已載入模組：     ${Object.keys(getModules()).join(', ') || '（無）'}`);
 });

@@ -39,7 +39,7 @@
     const field = id => basic?.fields.find(f => f.id === id);
     const q = $('#q').value.trim().toLowerCase();
     const list = rows.filter(r => filter === 'all' || (filter === 'done') === !!r.discussed_at)
-      .filter(r => !q || r.receipt.toLowerCase().includes(q) || String(r.answers[basic?.id]?.name || '').toLowerCase().includes(q));
+      .filter(r => { const b = r.answers[basic?.id] || {}; return !q || r.receipt.toLowerCase().includes(q) || String(b.name || '').toLowerCase().includes(q) || String(b.idLast4 || '') === q; });
     const todo = rows.filter(r => !r.discussed_at).length;
     $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆`;
     $('#list').innerHTML = list.length ? list.map(r => {
@@ -52,7 +52,7 @@
       return `<a class="row" href="/staff/r/${encodeURIComponent(r.id)}">
         <div class="who">${esc(b.name || '（未填姓名）')}　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
         ${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}
-        <div class="meta"><span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
+        <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>
       </a>`;

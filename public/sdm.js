@@ -98,9 +98,13 @@
         input = `<div class="md-pick"><select name="${esc(f.id)}" data-part="m" aria-label="月"><option value="">－</option>${Array.from({ length: 12 }, (_, i) => opt(i + 1, mm)).join('')}</select><span>月</span>
                  <select name="${esc(f.id)}" data-part="d" aria-label="日"><option value="">－</option>${Array.from({ length: 31 }, (_, i) => opt(i + 1, dd)).join('')}</select><span>日</span></div>`;
       }
+      else if (f.type === 'consent') {  // 個資告知＋同意勾選
+        input = `<div class="consent-box" tabindex="0" aria-label="個人資料蒐集告知事項">${(f.notice || []).map(t => `<p>${md(t)}</p>`).join('')}</div>
+          <label class="choice block consent-check"><input type="checkbox" name="${esc(f.id)}"${v === true ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.agreeText || '我已閱讀並同意')}</span></label>`;
+      }
       else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
-      else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''} autocomplete="off">`;
-      const isGroup = ['radio', 'checkbox', 'scale', 'monthday'].includes(f.type);
+      else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
+      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'consent'].includes(f.type);
       return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
     }).join('')}</div>`;
   };
@@ -109,7 +113,8 @@
     app.querySelectorAll('input, textarea, select').forEach(el => {
       const f = s.fields.find(x => x.id === el.name); if (!f) return;
       el.addEventListener(['radio', 'checkbox', 'select-one'].includes(el.type) ? 'change' : 'input', () => {
-        if (f.type === 'monthday') {
+        if (f.type === 'consent') a[f.id] = el.checked;
+        else if (f.type === 'monthday') {
           const m = app.querySelector(`select[name="${f.id}"][data-part="m"]`).value, d = app.querySelector(`select[name="${f.id}"][data-part="d"]`).value;
           a[f.id] = m && d ? `${m}/${d}` : '';
         }
@@ -162,7 +167,7 @@
         riskHtml.push(`<div class="result ${high ? 'high' : 'low'}" style="margin-bottom:14px"><div class="rt">${md(s.nav || s.title)}：勾選 ${n} 項${r ? `（${md(r.title)}）` : ''}</div>${items.length ? `<ul class="list">${items.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : ''}</div>`);
       }
       if (s.type === 'form') {
-        const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale');
+        const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
         const val = f => { const v = a[f.id]; return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
         const ask = filled.filter(f => f.type === 'textarea');
         if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
@@ -278,7 +283,12 @@
     const missing = [];
     const a = ans(s.id);
     const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
-    if (s.type === 'form') s.fields.forEach(f => { if (f.required && empty(a[f.id])) missing.push(f.id); });
+    const badFormat = [];
+    if (s.type === 'form') s.fields.forEach(f => {
+      if (f.type === 'consent') { if (f.required && a[f.id] !== true) missing.push(f.id); return; }
+      if (f.required && empty(a[f.id])) missing.push(f.id);
+      else if (f.pattern && !empty(a[f.id]) && !new RegExp(f.pattern).test(String(a[f.id]))) { missing.push(f.id); badFormat.push(f.patternMsg || `「${f.label}」格式不正確`); }
+    });
     if (s.type === 'quiz') s.questions.forEach(q => { if (!a[q.id]) missing.push(q.id); });
     if (s.type === 'preference') s.items.forEach(it => { if (!a[it.id]) missing.push(it.id); });
     if (s.type === 'decision') {
@@ -290,7 +300,8 @@
     if (missing.length) {
       const first = app.querySelector('.invalid');
       first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      showErr(`還有 ${missing.length} 題沒有回答（紅框處）`);
+      const consentMissing = s.type === 'form' && s.fields.some(f => f.type === 'consent' && missing.includes(f.id));
+      showErr(consentMissing ? '請先閱讀個人資料蒐集告知事項，並勾選「同意」' : badFormat.length ? badFormat.join('；') : `還有 ${missing.length} 題沒有回答（紅框處）`);
     }
     return !missing.length;
   }

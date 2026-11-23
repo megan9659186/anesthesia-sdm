@@ -137,7 +137,7 @@
     let html = kv('填寫時間', fmtTime(r.created_at)) + kv('醫護討論', r.discussed_at ? `${fmtTime(r.discussed_at)}（${r.discussed_by || ''}）` : '尚未討論') + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
     for (const s of cfg.steps) {
       const a = A(r, s);
-      if (s.type === 'form') for (const f of s.fields) { const v = a[f.id]; html += kv(f.label, Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : labelOf(f.options, v)); }
+      if (s.type === 'form') for (const f of s.fields) { const v = a[f.id]; if (f.type === 'consent') { html += kv(f.reportLabel || '同意個資蒐集', v === true ? '同意' : '未同意'); continue; } html += kv(f.label, Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : labelOf(f.options, v)); }
       if (s.type === 'checklist') html += kv(s.title, (a.checked || []).map(id => s.items.find(i => i.id === id)?.text).join('、') || '（無）');
       if (s.type === 'quiz') for (const q of s.questions) html += kv(q.text, `${labelOf(s.choices, a[q.id])} ${a[q.id] === q.answer ? '✔' : '✘'}`);
       if (s.type === 'preference') for (const it of s.items) html += kv(it.text, labelOf(s.scale, a[it.id]));

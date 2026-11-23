@@ -34,7 +34,10 @@
 
     { "id": "basic", "type": "form", "nav": "基本資料", "title": "基本資料",
       "fields": [
-        { "id": "name", "label": "姓名", "type": "text", "sensitive": true },
+        { "id": "consent", "label": "個人資料蒐集告知事項", "type": "consent", "required": true, "agreeText": "我已閱讀並**同意**上述個人資料蒐集告知事項",
+          "notice": ["**蒐集機關**：…", "**蒐集目的**：…", "**蒐集的資料**：…", "**利用方式**：…", "**保存期間**：…", "**您的權利**：…", "**不提供的影響**：…"] },
+        { "id": "name", "label": "姓名", "type": "text", "required": true, "sensitive": true, "mask": "name" },
+        { "id": "idLast4", "label": "身分證字號後四碼", "type": "text", "required": true, "sensitive": true, "inputmode": "numeric", "maxlength": 4, "pattern": "^[0-9]{4}$", "patternMsg": "請填 4 個數字" },
         { "id": "age", "label": "年齡", "type": "number", "required": true, "min": 0, "max": 120 },
         { "id": "sex", "label": "性別", "type": "radio", "required": true, "options": [{ "value": "M", "label": "男" }, { "value": "F", "label": "女" }] }
       ] },
