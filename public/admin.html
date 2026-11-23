@@ -6,11 +6,12 @@
   <title>SDM 後台</title>
   <style>
     :root { --bg:#F4F6F9; --surface:#fff; --ink:#1B2733; --muted:#5B6B7D; --line:#DDE3EA; --brand:#1565A8; --soft:#E3F0FB; --bad:#B3261E; }
+    :root { color-scheme: light; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
     header { background:var(--surface); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; position:sticky; top:0; z-index:5; }
     header h1 { font-size:18px; margin:0 12px 0 0; }
-    select, input, button { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+    select, input, button { font:inherit; color:var(--ink); padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
     button { cursor:pointer; }
     button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
     main { max-width:1200px; margin:0 auto; padding:20px; }

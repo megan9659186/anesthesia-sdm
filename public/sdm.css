@@ -20,6 +20,7 @@
   --header-ink: var(--ink);
   --fs: 24px;
   font-size: var(--fs);
+  color-scheme: light;  /* 固定淺色：深色模式下表單元件文字才不會變白 */
 }
 html[data-fs="1"] { --fs: 27px; }
 html[data-fs="2"] { --fs: 31px; }
@@ -31,7 +32,7 @@ body {
   font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
   line-height: 1.8; -webkit-text-size-adjust: 100%;
 }
-button, input, textarea, select { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: var(--ink); }
 strong { color: #0B3D6B; }
 
 /* 頂部列 */

@@ -10,6 +10,7 @@
       font-family: "SDM Title Kai"; font-weight: 700; font-display: block;
       src: url("/static/fonts/title-kai.woff2") format("woff2");
     }
+    :root { color-scheme: light; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
     .controls { background:#fff; border-bottom:1px solid var(--line); padding:14px max(16px, env(safe-area-inset-left, 0px)); display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; }
@@ -17,7 +18,7 @@
     .controls label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
     .controls input, .controls select { font:inherit; color:var(--ink); padding:8px 10px; border:1px solid var(--line); border-radius:8px; min-height:42px; background:#fff; }
     #base { width:min(420px, 80vw); }
-    button { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; min-height:42px; }
+    button { font:inherit; color:var(--ink); padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; min-height:42px; }
     button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
     .hint { width:100%; font-size:13px; color:var(--muted); margin:0; }
     .warn { width:100%; background:#FFF3D6; color:#8A5A00; border-radius:8px; padding:8px 12px; font-size:14px; }
