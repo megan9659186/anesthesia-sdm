@@ -8,7 +8,7 @@
 需要 Node.js 22.5 以上（使用內建 SQLite，**不需要 `npm install`**、不需要連外網）。
 
 ```bash
-ADMIN_PASSWORD=請改成強密碼 npm start
+ADMIN_ACCOUNTS="megan:強密碼1,director:強密碼2" npm start
 ```
 
 | 網址 | 用途 |
@@ -16,9 +16,21 @@ ADMIN_PASSWORD=請改成強密碼 npm start
 | `http://伺服器:3000/` | 主題列表 |
 | `http://伺服器:3000/sdm/remimazolam` | Remimazolam SDM（病人端） |
 | `http://伺服器:3000/sdm/remimazolam?src=opd` | 加上 `src` 可追蹤來源（例如 opd 門診、ward 病房、qr 海報 QR code） |
-| `http://伺服器:3000/admin` | 後台（帳號 `admin`，密碼為 `ADMIN_PASSWORD`） |
+| `http://伺服器:3000/admin` | 後台（只有 `ADMIN_ACCOUNTS` 裡的帳號能登入） |
 
-環境變數：`PORT`（預設 3000）、`ADMIN_USER`（預設 admin）、`ADMIN_PASSWORD`（預設 changeme，**上線前務必修改**）。
+環境變數：
+- `PORT`：埠號，預設 3000
+- `ADMIN_ACCOUNTS`：後台帳號，格式 `帳號:密碼`，多組用逗號分隔，例如 `megan:密碼1,director:密碼2`。**上線前務必設定，密碼至少 8 碼。**
+  （舊寫法 `ADMIN_USER` / `ADMIN_PASSWORD` 仍可用，只能設一組）
+
+## 誰可以看到什麼
+
+| | 病人端（填寫 SDM） | 後台（統計、回條、個資） |
+|---|---|---|
+| 病人、家屬、任何人 | ✅ 打開網址即可填寫，不用登入 | ❌ |
+| `ADMIN_ACCOUNTS` 裡的帳號 | ✅ | ✅ 需輸入帳號密碼 |
+
+要新增或移除後台人員：修改 `ADMIN_ACCOUNTS` 後重新啟動伺服器。
 
 ## 資料夾結構
 
@@ -68,13 +80,15 @@ sdm-platform/
 - 填寫份數、平均填寫時間、平均答對題數、各決定比例、高風險比例
 - 依設定自動產生各題統計圖
 - 每筆資料可查看詳細內容、刪除
+- **操作紀錄**：誰在什麼時間查看、匯出、刪除了資料，都會記錄下來（個資稽核用）
+- 畫面右上角顯示目前登入的帳號
 - 匯出 CSV（Excel 可直接開啟，中文不亂碼），欄位依 config 自動產生
 
 ## 上線前注意（個資）
 
 本工具會蒐集身分證字號、姓名、電話等個資：
 - 建議只架在**院內網路**，或經資訊室設定 **HTTPS**（可放在院內反向代理 nginx 之後）
-- 一定要設定強的 `ADMIN_PASSWORD`
+- 一定要用 `ADMIN_ACCOUNTS` 設定強密碼，每人一組帳號，不要共用
 - `data/sdm.db` 請納入備份，並限制檔案存取權限
 - 平板共用時：病人端進度只存在瀏覽器分頁內（關閉分頁即清除），送出後畫面有「重新填寫（換下一位）」
 - 若不需要某些個資欄位，直接從 config.json 刪除該欄位即可

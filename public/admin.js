@@ -22,6 +22,8 @@
     $('#reload').onclick = load;
     $('#csv').onclick = () => { location.href = `/api/admin/export.csv?module=${encodeURIComponent($('#mod').value)}`; };
     $('#dlgClose').onclick = () => $('#dlg').close();
+    api('/api/admin/me').then(r => r.json()).then(m => { $('#me').textContent = m.user; });
+    $('#logBtn').onclick = showLog;
     load();
   }
 
@@ -133,6 +135,15 @@
     }
     $('#dlgTitle').textContent = `回條 ${r.receipt}`;
     $('#dlgBody').innerHTML = html;
+    $('#dlg').showModal();
+  }
+
+  // 後台操作紀錄（誰查看、匯出、刪除了資料）
+  async function showLog() {
+    const log = await api('/api/admin/log').then(r => r.json());
+    $('#dlgTitle').textContent = '後台操作紀錄（最近 500 筆）';
+    $('#dlgBody').innerHTML = log.length ? `<table><thead><tr><th>時間</th><th>帳號</th><th>動作</th><th>內容</th><th>IP</th></tr></thead><tbody>${log.map(l =>
+      `<tr><td>${esc(fmtTime(l.at))}</td><td>${esc(l.user)}</td><td>${esc(l.action)}</td><td>${esc(l.detail)}</td><td>${esc(l.ip)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">尚無紀錄</p>';
     $('#dlg').showModal();
   }
 

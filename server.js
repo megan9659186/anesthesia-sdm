@@ -1,5 +1,5 @@
 // 麻醉科 SDM 平台 — 零相依套件伺服器（Node.js >= 22.5，內建 node:sqlite）
-// 啟動：npm start   或   ADMIN_PASSWORD=xxxx node --no-warnings server.js
+// 啟動：ADMIN_ACCOUNTS="帳號1:密碼1,帳號2:密碼2" npm start
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
@@ -9,15 +9,20 @@ const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'changeme';
+// 後台帳號：ADMIN_ACCOUNTS="megan:密碼1,director:密碼2"（可設多組，逗號分隔）
+// 舊寫法 ADMIN_USER / ADMIN_PASSWORD 仍可使用
+const ADMIN_ACCOUNTS = (process.env.ADMIN_ACCOUNTS
+  || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`)
+  .split(',').map(s => s.trim()).filter(Boolean)
+  .map(s => { const i = s.indexOf(':'); return { user: s.slice(0, i), pass: s.slice(i + 1) }; })
+  .filter(a => a.user && a.pass);
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MODULES_DIR = path.join(ROOT, 'modules');
 const DATA_DIR = path.join(ROOT, 'data');
 
-if (ADMIN_PASSWORD === 'changeme') {
-  console.warn('⚠️  後台使用預設密碼 changeme，正式上線前請設定環境變數 ADMIN_PASSWORD');
+if (ADMIN_ACCOUNTS.some(a => a.pass === 'changeme' || a.pass.length < 8)) {
+  console.warn('⚠️  有後台帳號使用預設密碼或密碼少於 8 碼，正式上線前請設定環境變數 ADMIN_ACCOUNTS');
 }
 
 // ---------- 資料庫 ----------
@@ -39,6 +44,14 @@ db.exec(`
     user_agent     TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_resp_module ON responses(module_id, created_at);
+  -- 後台操作紀錄：誰在什麼時候查看、匯出、刪除資料（個資稽核用）
+  CREATE TABLE IF NOT EXISTS admin_log (
+    at      TEXT NOT NULL,
+    user    TEXT NOT NULL,
+    action  TEXT NOT NULL,
+    detail  TEXT,
+    ip      TEXT
+  );
 `);
 
 // ---------- SDM 模組 ----------
@@ -90,12 +103,23 @@ function readBody(req, limit = 256 * 1024) {
     req.on('error', reject);
   });
 }
-function isAdmin(req) {
+// 回傳登入的帳號名稱；帳密錯誤回傳 null
+function adminUser(req) {
   const h = req.headers.authorization || '';
-  if (!h.startsWith('Basic ')) return false;
-  const [u, ...p] = Buffer.from(h.slice(6), 'base64').toString('utf8').split(':');
-  const a = Buffer.from(`${u}:${p.join(':')}`), b = Buffer.from(`${ADMIN_USER}:${ADMIN_PASSWORD}`);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!h.startsWith('Basic ')) return null;
+  const given = Buffer.from(Buffer.from(h.slice(6), 'base64').toString('utf8'));
+  let found = null;
+  for (const a of ADMIN_ACCOUNTS) { // 逐一比對，不提早結束，避免時間差洩漏
+    const want = Buffer.from(`${a.user}:${a.pass}`);
+    if (given.length === want.length && crypto.timingSafeEqual(given, want)) found = a.user;
+  }
+  return found;
+}
+const isAdmin = req => !!adminUser(req);
+function logAdmin(req, action, detail = '') {
+  db.prepare('INSERT INTO admin_log (at, user, action, detail, ip) VALUES (?,?,?,?,?)')
+    .run(new Date().toISOString(), adminUser(req) || '?', action, String(detail).slice(0, 500),
+      String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').slice(0, 100));
 }
 function requireAdmin(req, res) {
   if (isAdmin(req)) return true;
@@ -212,6 +236,10 @@ const server = http.createServer(async (req, res) => {
           count: db.prepare('SELECT COUNT(*) n FROM responses WHERE module_id=?').get(c.id).n
         })));
       }
+      if (req.method === 'GET' && p === '/api/admin/me') return send(res, 200, { user: adminUser(req) });
+      if (req.method === 'GET' && p === '/api/admin/log') {
+        return send(res, 200, db.prepare('SELECT * FROM admin_log ORDER BY at DESC LIMIT 500').all());
+      }
       if (req.method === 'GET' && p === '/api/admin/responses') {
         const mod = url.searchParams.get('module');
         const from = url.searchParams.get('from'), to = url.searchParams.get('to');
@@ -220,18 +248,22 @@ const server = http.createServer(async (req, res) => {
         if (to) { sql += ' AND created_at < ?'; args.push(new Date(new Date(to).getTime() + 86400000).toISOString()); }
         sql += ' ORDER BY created_at DESC';
         const rows = db.prepare(sql).all(...args).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
+        logAdmin(req, '查看資料', `${mod}，${rows.length} 筆`);
         return send(res, 200, rows);
       }
       if (req.method === 'GET' && p === '/api/admin/export.csv') {
         const cfg = mods[url.searchParams.get('module')];
         if (!cfg) return send(res, 404, { error: 'not found' });
         const rows = db.prepare('SELECT * FROM responses WHERE module_id=? ORDER BY created_at').all(cfg.id);
+        logAdmin(req, '匯出 CSV', `${cfg.id}，${rows.length} 筆`);
         const fname = encodeURIComponent(`SDM_${cfg.id}_${new Date().toISOString().slice(0, 10)}.csv`);
         return send(res, 200, buildCsv(cfg, rows), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename*=UTF-8''${fname}` });
       }
       m = p.match(/^\/api\/admin\/responses\/([\w-]+)$/);
       if (req.method === 'DELETE' && m) {
+        const gone = db.prepare('SELECT receipt FROM responses WHERE id=?').get(m[1]);
         db.prepare('DELETE FROM responses WHERE id=?').run(m[1]);
+        logAdmin(req, '刪除資料', gone?.receipt || m[1]);
         return send(res, 200, { ok: true });
       }
     }
@@ -244,6 +276,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`SDM 平台已啟動： http://localhost:${PORT}`);
-  console.log(`後台：           http://localhost:${PORT}/admin  （帳號 ${ADMIN_USER}）`);
+  console.log(`後台：           http://localhost:${PORT}/admin  （帳號：${ADMIN_ACCOUNTS.map(a => a.user).join('、')}）`);
   console.log(`已載入模組：     ${Object.keys(getModules()).join(', ') || '（無）'}`);
 });
