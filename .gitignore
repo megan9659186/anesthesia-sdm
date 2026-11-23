@@ -2,3 +2,4 @@ data/*.db
 data/*.db-*
 node_modules/
 preview-*.html
+staff-preview-*.html
