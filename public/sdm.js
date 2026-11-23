@@ -32,12 +32,14 @@
   const canSpeak = 'speechSynthesis' in window;
   if (!canSpeak) $('#btnRead').hidden = true;
   const stopSpeak = () => { if (canSpeak) speechSynthesis.cancel(); $('#btnRead').setAttribute('aria-pressed', 'false'); };
+  // 朗讀：只念該頁 config 的 speak（重點＋填答引導）；沒設定時只念標題與說明
+  const plain = s => String(s || '').replace(/\*\*/g, '').replace(/<br\s*\/?>/g, '，');
   $('#btnRead').onclick = () => {
     if (speechSynthesis.speaking) return stopSpeak();
-    const text = [...app.querySelectorAll('h1,h2,h3,p,li,th,td,.qt,.flabel,label,.ct,.rt')]
-      .filter(el => !el.closest('.no-speak')).map(el => el.innerText.trim()).filter(Boolean).join('。\n');
-    const u = new SpeechSynthesisUtterance(text.replace(/Remimazolam/gi, '瑞米唑侖'));
-    u.lang = 'zh-TW'; u.rate = 0.9;
+    const s = steps[state.idx];
+    const text = plain((state.receipt && s.speakAfterSubmit) || s.speak || `${s.title}。${s.intro || ''}`);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW'; u.rate = 0.75;
     u.onend = u.onerror = stopSpeak;
     $('#btnRead').setAttribute('aria-pressed', 'true');
     speechSynthesis.speak(u);
@@ -303,6 +305,11 @@
     $('#org').innerHTML = `<b>${esc(c.department || '')} 醫病共享決策</b>${esc(c.hospital || '')}`;
     if (c.logo) { $('#logo').src = /^(data:|https?:)/.test(c.logo) ? c.logo : `/modules/${moduleId}/assets/${c.logo}`; $('#logo').alt = c.hospital || ''; $('#logo').hidden = false; }
     $('#draft').hidden = !c.draft;
+    if (c.headerColor) {  // 頁首改成醫院色（深色底配白字）
+      document.documentElement.style.setProperty('--header-bg', c.headerColor);
+      document.documentElement.style.setProperty('--header-ink', '#fff');
+      document.querySelector('.brandbar').classList.add('dark');
+    }
     const saved = load();
     if (saved && !saved.receipt && saved.idx < steps.length) state = saved;
     render();

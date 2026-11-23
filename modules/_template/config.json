@@ -4,7 +4,8 @@
   "draft": true,
   "hospital": "花蓮慈濟醫院",
   "department": "麻醉部",
-  "logo": "logo.png",
+  "logo": "logo-white.png",
+  "headerColor": "#001F62",
   "icon": "📋",
   "title": "（決策問題，例如：術後止痛要選擇哪一種方式？）",
   "subtitle": "（副標題）",
@@ -19,6 +20,7 @@
 
   "steps": [
     { "id": "welcome", "type": "content", "nav": "開始", "title": "歡迎使用醫病共享決策輔助工具",
+      "speak": "按「朗讀」時念的內容：只寫這一頁的重點和要怎麼填。每一頁都可以加 speak。",
       "blocks": [
         { "kind": "text", "text": "說明文字，可用 **粗體**。" },
         { "kind": "list", "title": "清單標題", "items": ["項目一", "項目二"] },
