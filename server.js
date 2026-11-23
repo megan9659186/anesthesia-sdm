@@ -20,6 +20,11 @@ const parseAccounts = str => String(str || '').split(',').map(s => s.trim()).fil
 const ADMIN_ACCOUNTS = parseAccounts(process.env.ADMIN_ACCOUNTS
   || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`);
 const STAFF_ACCOUNTS = parseAccounts(process.env.STAFF_ACCOUNTS);
+// 病人端對外的正式網址（印在 QR Code 上），例如 https://sdm.example.org.tw
+const PUBLIC_URL = String(process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+// QR Code 放置地點：網址加 ?src=代碼，報表會統計病人從哪裡掃碼進來
+const SOURCES = { opd: '門診', ward: '病房', flyer: '衛教單', counter: '檢查室櫃台', '': '不標示地點' };
+const sourceLabel = v => (v in SOURCES && v ? SOURCES[v] : v) || '直接開啟';
 
 // ---------- 院內 IP 限制（醫護討論頁、後台）----------
 // INTERNAL_IPS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"（逗號分隔，可寫單一 IP 或 CIDR）
@@ -235,7 +240,7 @@ function buildCsv(cfg, rows) {
     const ans = maskAnswers(cfg, JSON.parse(r.answers));
     const t = new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
     const dt = r.discussed_at ? new Date(r.discussed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '';
-    lines.push([r.receipt, t, r.module_version, r.duration_sec, r.source, dt, r.discussed_by || '', ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
+    lines.push([r.receipt, t, r.module_version, r.duration_sec, sourceLabel(r.source), dt, r.discussed_by || '', ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
   }
   return '﻿' + lines.join('\r\n'); // BOM 讓 Excel 正確顯示中文
 }
@@ -300,8 +305,13 @@ function buildReport(cfg, dbRows, { from, to, user }) {
   // 原始資料（不含個資）
   const cols = csvColumns(cfg, { noSensitive: true });
   const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已醫護討論', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
-    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, r.source, r.discussed_at ? '是' : '否',
+    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, sourceLabel(r.source), r.discussed_at ? '是' : '否',
       ...cols.map(c => { const v = c.get(r.ans); return typeof v === 'number' ? v : (v ?? ''); })])];
+  // 掃碼來源：每月各來源份數
+  const srcs = [...new Set(rows.map(r => sourceLabel(r.source)))].sort();
+  const bySrc = [['月份', ...srcs, '合計'].map(v => ({ v, s: 'head' })),
+    ...months.map(mo => { const rs = rows.filter(r => r.month === mo); return [{ v: mo, s: 'bold' }, ...srcs.map(x => rs.filter(r => sourceLabel(r.source) === x).length), rs.length]; })];
+  if (months.length > 1) bySrc.push([{ v: '全部合計', s: 'bold' }, ...srcs.map(x => rows.filter(r => sourceLabel(r.source) === x).length), rows.length]);
   const plain = s => String(s || '').replace(/\*\*/g, '');
   const info = [
     [{ v: '每月報表說明', s: 'bold' }],
@@ -318,12 +328,14 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     ['平均填寫時間', '從打開網頁到送出；超過 2 小時視為中途離開，不列入平均'],
     ['高風險', '風險自我評估勾選項數達門檻者'],
     ['決策準備度', '準備度題目全部回答「是」者'],
+    ['掃碼來源', '依 QR Code 的放置地點（網址的 src）統計；直接輸入網址或沒有標示地點者列為「直接開啟」'],
     ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
     ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
   ];
   return buildXlsx([
     { name: '每月摘要', rows: summary, widths: [12, ...M.map(() => 15)], freeze: 1 },
+    { name: '掃碼來源', rows: bySrc, widths: [12, ...srcs.map(() => 14), 10], freeze: 1 },
     { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, 10, ...cols.map(() => 18)], freeze: 1 },
     { name: '說明', rows: info, widths: [16, 60] }
   ]);
@@ -349,6 +361,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/admin' || p === '/admin/')) {
       if (!requireAdmin(req, res)) return;
       return serveFile(res, PUBLIC_DIR, 'admin.html');
+    }
+    if (req.method === 'GET' && (p === '/admin/qr' || p === '/admin/qr/')) {
+      if (!requireAdmin(req, res)) return;
+      return serveFile(res, PUBLIC_DIR, 'qr.html');
     }
     if (req.method === 'GET' && (p === '/staff' || p === '/staff/')) {
       if (!requireStaff(req, res)) return;
@@ -447,7 +463,7 @@ const server = http.createServer(async (req, res) => {
           count: db.prepare('SELECT COUNT(*) n FROM responses WHERE module_id=?').get(c.id).n
         })));
       }
-      if (req.method === 'GET' && p === '/api/admin/me') return send(res, 200, { user: adminUser(req) });
+      if (req.method === 'GET' && p === '/api/admin/me') return send(res, 200, { user: adminUser(req), publicUrl: PUBLIC_URL, sources: SOURCES });
       if (req.method === 'GET' && p === '/api/admin/log') {
         return send(res, 200, db.prepare('SELECT * FROM admin_log ORDER BY at DESC LIMIT 500').all());
       }

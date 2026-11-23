@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SDM QR Code 海報</title>
+  <style>
+    :root { --navy:#001F62; --brand:#1565A8; --ink:#1B2733; --muted:#5B6B7D; --line:#DDE3EA; --bg:#F4F6F9; --soft:#E3F0FB; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; }
+    .controls { background:#fff; border-bottom:1px solid var(--line); padding:14px max(16px, env(safe-area-inset-left, 0px)); display:flex; flex-wrap:wrap; gap:10px 14px; align-items:end; }
+    .controls h1 { font-size:18px; margin:0 12px 6px 0; width:100%; }
+    .controls label { display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
+    .controls input, .controls select { font:inherit; color:var(--ink); padding:8px 10px; border:1px solid var(--line); border-radius:8px; min-height:42px; background:#fff; }
+    #base { width:min(420px, 80vw); }
+    button { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; min-height:42px; }
+    button.primary { background:var(--brand); color:#fff; border-color:var(--brand); }
+    .hint { width:100%; font-size:13px; color:var(--muted); margin:0; }
+    .warn { width:100%; background:#FFF3D6; color:#8A5A00; border-radius:8px; padding:8px 12px; font-size:14px; }
+    .stage { padding:20px 16px 40px; display:flex; justify-content:center; overflow-x:auto; }
+
+    /* A4 海報（210 × 297 mm） */
+    .poster { width:210mm; height:297mm; overflow:hidden; background:#fff; box-shadow:0 4px 24px rgba(0,30,80,.15); display:flex; flex-direction:column; }
+    .p-head { background:var(--navy); color:#fff; padding:8mm 14mm 7mm; display:flex; align-items:center; gap:7mm; }
+    .p-head img { height:20mm; width:auto; flex:0 0 auto; }
+    .p-head .dept { font-family:"Noto Serif TC","Songti TC","PMingLiU","新細明體",serif; font-weight:900; font-size:8mm; letter-spacing:.04em; line-height:1.3; white-space:nowrap; }
+    .p-body { flex:1; padding:10mm 16mm 6mm; display:flex; flex-direction:column; align-items:center; text-align:center; }
+    .p-title { font-size:11mm; font-weight:800; line-height:1.35; margin:0 0 4mm; color:var(--navy); text-wrap:balance; }
+    .p-sub { font-size:5.5mm; color:var(--muted); margin:0 0 7mm; text-wrap:balance; }
+    .p-qr { width:100mm; height:100mm; padding:4mm; border:1.2mm solid var(--navy); border-radius:6mm; }
+    .p-qr svg { width:100%; height:100%; display:block; }
+    .p-scan { font-size:9mm; font-weight:800; margin:6mm 0 5mm; color:var(--ink); }
+    .p-steps { list-style:none; padding:0; margin:0; display:grid; gap:3mm; text-align:left; font-size:5.6mm; line-height:1.5; width:160mm; }
+    .p-steps li { display:flex; gap:4mm; align-items:baseline; }
+    .p-steps b { flex:0 0 9mm; height:9mm; border-radius:50%; background:var(--brand); color:#fff; display:inline-grid; place-items:center; font-size:5.5mm; }
+    .p-foot { border-top:1px solid var(--line); margin:0 16mm; padding:5mm 0 8mm; display:flex; justify-content:space-between; gap:6mm; font-size:4mm; color:var(--muted); }
+    .p-foot .url { word-break:break-all; text-align:right; }
+
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background:#fff; }
+      .controls { display:none; }
+      .stage { padding:0; display:block; }
+      .poster { box-shadow:none; width:210mm; height:297mm; }
+      .p-head, .p-steps b { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <h1>QR Code 海報</h1>
+    <label>主題 <select id="mod"></select></label>
+    <label>放置地點（統計掃碼來源） <select id="src"></select></label>
+    <label>病人端網址（對外的正式網址） <input id="base" type="url" placeholder="https://sdm.醫院網域"></label>
+    <button class="primary" id="print" type="button">列印海報</button>
+    <button id="png" type="button">下載 QR Code 圖片</button>
+    <p class="hint">QR Code 內容：<b id="link"></b></p>
+    <div class="warn" id="warn" hidden></div>
+  </div>
+  <div class="stage">
+    <div class="poster" id="poster">
+      <div class="p-head"><img id="logo" alt=""><div class="dept" id="dept"></div></div>
+      <div class="p-body">
+        <h2 class="p-title" id="title"></h2>
+        <p class="p-sub" id="sub"></p>
+        <div class="p-qr" id="qr"></div>
+        <div class="p-scan">請用手機相機掃描</div>
+        <ol class="p-steps">
+          <li><b>1</b><span>打開手機相機，對準上方 QR Code</span></li>
+          <li><b>2</b><span>點選畫面出現的連結，依照說明一步一步填寫<span id="mins"></span></span></li>
+          <li><b>3</b><span>填完按「確認送出」，麻醉醫師或護理師會和您一起討論、做決定</span></li>
+        </ol>
+      </div>
+      <div class="p-foot"><span id="org"></span><span class="url" id="url"></span></div>
+    </div>
+  </div>
+  <script src="/static/vendor/qrcode.js"></script>
+  <script src="/static/qr.js"></script>
+</body>
+</html>
