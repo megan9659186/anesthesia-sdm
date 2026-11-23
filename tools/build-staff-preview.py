@@ -31,7 +31,7 @@ sdm_js = (root/'public'/'sdm.js').read_text('utf8')
 from datetime import datetime, timedelta, timezone
 now = datetime.now(timezone.utc)
 iso = lambda h: (now - timedelta(hours=h)).isoformat()
-md = lambda n: (lambda d: f'{d.month}/{d.day}')(datetime.now(timezone(timedelta(hours=8))) + timedelta(days=n))
+md = lambda n: (datetime.now(timezone(timedelta(hours=8))) + timedelta(days=n)).strftime('%Y-%m-%d')
 samples = [
   { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(1), 'discussed_at': None, 'discussed_by': None, 'decision': None,
     'answers': { 'basic': { 'consent': True, 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'relation': 'family', 'patientType': 'opd', 'examDate': md(0), 'examTime': 'am',

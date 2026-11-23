@@ -96,7 +96,7 @@
           { "value": "college", "label": "大學/專科" },
           { "value": "graduate", "label": "研究所以上" }
         ] },
-        { "id": "examDate", "label": "檢查排定日期", "type": "monthday" },
+        { "id": "examDate", "label": "檢查排定日期", "type": "ymd" },
         { "id": "examTime", "label": "檢查排定時段", "type": "radio", "options": [
           { "value": "am", "label": "早上" },
           { "value": "pm", "label": "下午" }

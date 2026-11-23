@@ -102,9 +102,19 @@
         input = `<div class="consent-box" tabindex="0" aria-label="個人資料蒐集告知事項">${(f.notice || []).map(t => `<p>${md(t)}</p>`).join('')}</div>
           <label class="choice block consent-check"><input type="checkbox" name="${esc(f.id)}"${v === true ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.agreeText || '我已閱讀並同意')}</span></label>`;
       }
+      else if (f.type === 'ymd') {  // 年／月／日 下拉選單（會跨年，所以含年份）；值存成 YYYY-MM-DD
+        const [yy, mm, dd] = String(v || '').split('-').map(x => x ? String(Number(x)) : '');
+        const thisYear = new Date().getFullYear();
+        const years = f.years || [thisYear, thisYear + 1];
+        const opt = (n, cur) => `<option value="${n}"${String(n) === cur ? ' selected' : ''}>${n}</option>`;
+        const dim = yy && mm ? new Date(Number(yy), Number(mm), 0).getDate() : 31;
+        input = `<div class="md-pick"><select name="${esc(f.id)}" data-part="y" aria-label="年"><option value="">－</option>${years.map(y => opt(y, yy)).join('')}</select><span>年</span>
+                 <select name="${esc(f.id)}" data-part="m" aria-label="月"><option value="">－</option>${Array.from({ length: 12 }, (_, i) => opt(i + 1, mm)).join('')}</select><span>月</span>
+                 <select name="${esc(f.id)}" data-part="d" aria-label="日"><option value="">－</option>${Array.from({ length: dim }, (_, i) => opt(i + 1, dd)).join('')}</select><span>日</span></div>`;
+      }
       else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
       else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
-      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'consent'].includes(f.type);
+      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'consent'].includes(f.type);
       return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
     }).join('')}</div>`;
   };
@@ -114,6 +124,19 @@
       const f = s.fields.find(x => x.id === el.name); if (!f) return;
       el.addEventListener(['radio', 'checkbox', 'select-one'].includes(el.type) ? 'change' : 'input', () => {
         if (f.type === 'consent') a[f.id] = el.checked;
+        else if (f.type === 'ymd') {
+          const part = k => app.querySelector(`select[name="${f.id}"][data-part="${k}"]`);
+          const y = part('y').value, m = part('m').value, dSel = part('d');
+          if (y && m) {  // 依年月調整「日」的選項（例如 2 月只有 28 或 29 天）
+            const dim = new Date(Number(y), Number(m), 0).getDate(), keep = Number(dSel.value) <= dim ? dSel.value : '';
+            if (dSel.options.length - 1 !== dim) {
+              dSel.innerHTML = '<option value="">－</option>' + Array.from({ length: dim }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+              dSel.value = keep;
+            }
+          }
+          const d = dSel.value;
+          a[f.id] = y && m && d ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+        }
         else if (f.type === 'monthday') {
           const m = app.querySelector(`select[name="${f.id}"][data-part="m"]`).value, d = app.querySelector(`select[name="${f.id}"][data-part="d"]`).value;
           a[f.id] = m && d ? `${m}/${d}` : '';
@@ -168,7 +191,7 @@
       }
       if (s.type === 'form') {
         const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
-        const val = f => { const v = a[f.id]; return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
+        const val = f => { const v = a[f.id]; if (f.type === 'ymd') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
         const ask = filled.filter(f => f.type === 'textarea');
         if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
         const rest = filled.filter(f => f.type !== 'textarea');

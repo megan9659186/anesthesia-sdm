@@ -17,6 +17,8 @@
     select, input { font:inherit; color:var(--ink); padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff; min-height:46px; }
     input[type=search] { flex:1 1 200px; min-width:0; }
     #mod { flex:1 1 100%; min-width:0; max-width:100%; }
+    .md-pick { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .md-pick[hidden] { display:none; }
     .tabs { display:flex; gap:6px; }
     .tabs button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:#fff; cursor:pointer; min-height:42px; color:var(--ink); }
     .tabs button[aria-pressed="true"] { background:var(--brand); border-color:var(--brand); color:#fff; }
@@ -46,6 +48,7 @@
         <option value="3">近 3 天</option>
         <option value="14" selected>近 14 天</option>
         <option value="90">近 90 天</option>
+        <option value="365">近 1 年</option>
       </select>
       <select id="exam" aria-label="檢查日期">
         <option value="all">檢查日期：全部</option>
@@ -53,7 +56,13 @@
         <option value="1">明天檢查</option>
         <option value="2">後天檢查</option>
         <option value="none">未填檢查日期</option>
+        <option value="pick">指定檢查日期…</option>
       </select>
+      <span class="md-pick" id="pick" hidden>
+        <select id="py" aria-label="年"></select><span>年</span>
+        <select id="pm" aria-label="月"></select><span>月</span>
+        <select id="pd" aria-label="日"></select><span>日</span>
+      </span>
       <input type="search" id="q" placeholder="搜尋姓名、身分證後四碼或回條編號" aria-label="搜尋姓名、身分證後四碼或回條編號">
     </div>
     <div class="bar">
