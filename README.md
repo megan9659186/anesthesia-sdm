@@ -127,7 +127,7 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 |---|---|
 | `python3 tools/build-preview.py remimazolam` | 病人端單檔預覽（送出不存檔） |
 | `python3 tools/build-staff-preview.py remimazolam` | 醫護討論頁單檔預覽（範例病人） |
-| `python3 tools/build-trial.py remimazolam` | 試用版：病人端＋醫護討論頁合一，發布到 claude.ai 並開啟 db 能力後資料會真的儲存（只供試用流程，請用假資料） |
+| `python3 tools/build-trial.py remimazolam` | 試用版：病人端＋醫護討論頁合一。登入且有權限時存在 claude.ai 共享資料庫；沒有帳號或沒有寫入權限時改為本機示範模式（資料只存在該裝置的瀏覽器）。只供試用流程，請用假資料 |
 
 ## 上線前注意（個資）
 

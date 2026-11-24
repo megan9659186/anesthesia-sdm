@@ -28,11 +28,47 @@ mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'ic
 shim = r"""
 const __CFG = %s, __MODS = %s;
 const __STAFF_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'staff').map(s => s.id));
-// 共享資料庫：病人送出的資料存在 responses 集合
+// 資料存放：登入且有權限 → claude.ai 共享資料庫（多人共用）；沒有帳號或沒有寫入權限 → 這台裝置的瀏覽器（單機示範）
 const __dbP = (async () => {
   try { return window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { return null; }
 })();
-const __need = async () => { const db = await __dbP; if (!db) throw new Error('目前無法使用試用資料庫，請先登入 claude.ai 再開啟本頁'); return db; };
+let __mode = null;  // 'db' 共享資料庫 | 'local' 本機示範
+const __setMode = m => {
+  __mode = m;
+  const el = document.getElementById('trialMode'); if (!el) return;
+  el.textContent = m === 'db' ? '資料存在共享資料庫：有權限的同仁都看得到' : '本機示範模式：資料只存在這台裝置的瀏覽器，換手機或電腦就看不到';
+};
+const __LK = 'sdm-trial-responses'; let __mem = {};
+const __L = {
+  load() { try { return JSON.parse(localStorage.getItem(__LK) || '{}'); } catch (e) { return __mem; } },
+  save(o) { __mem = o; try { localStorage.setItem(__LK, JSON.stringify(o)); } catch (e) {} }
+};
+async function __put(id, doc) {
+  const db = await __dbP;
+  if (db && __mode !== 'local') {
+    try { await db.doc('responses/' + id).set(doc); __setMode('db'); return; } catch (e) { /* 沒有寫入權限 → 改存本機 */ }
+  }
+  const all = __L.load(); all[id] = doc; __L.save(all); __setMode('local');
+}
+async function __all() {
+  const byId = {}, db = await __dbP;
+  if (db && __mode !== 'local') {
+    try { (await db.collection('responses').orderBy('created_at', 'desc').limit(500).get()).docs.forEach(d => { const v = d.data(); byId[v.id] = JSON.parse(JSON.stringify(v)); }); } catch (e) {}
+  }
+  Object.values(__L.load()).forEach(v => { byId[v.id] = v; });
+  return Object.values(byId).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+}
+async function __get(id) {
+  const loc = __L.load()[id]; if (loc) return loc;
+  const db = await __dbP;
+  if (db) { try { const s = await db.doc('responses/' + id).get(); if (s.exists) return JSON.parse(JSON.stringify(s.data())); } catch (e) {} }
+  return null;
+}
+__dbP.then(db => {
+  if (!db) return __setMode('local');
+  const el = document.getElementById('trialMode');
+  if (el && !__mode) el.textContent = '已登入：有權限時資料存在共享資料庫，沒有權限時只存在這台裝置';
+});
 const __ok = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 const __receipt = () => { const d = new Date(), a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${s}`; };
@@ -43,28 +79,25 @@ window.fetch = async (url, opt = {}) => {
     if (url === '/api/modules') return __ok(__MODS);
     if (url.startsWith('/api/modules/')) return __ok(__CFG);
     if (url === '/api/responses' && opt.method === 'POST') {
-      const db = await __need(), body = JSON.parse(opt.body), answers = body.answers || {};
+      const body = JSON.parse(opt.body), answers = body.answers || {};
       for (const k of __STAFF_STEPS) delete answers[k];
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '');
       const receipt = __receipt(), now = new Date();
       const started = body.startedAt ? new Date(body.startedAt) : null;
-      await db.doc('responses/' + id).set({ id, receipt, module_id: __CFG.id, module_version: __CFG.version || '', created_at: now.toISOString(),
+      await __put(id, { id, receipt, module_id: __CFG.id, module_version: __CFG.version || '', created_at: now.toISOString(),
         duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', decision: null, discussed_at: null, discussed_by: null, answers });
       return __ok({ ok: true, receipt }, 201);
     }
-    if (url.startsWith('/api/staff/list')) {
-      const db = await __need();
-      const snap = await db.collection('responses').orderBy('created_at', 'desc').limit(500).get();
-      return __ok(snap.docs.map(d => d.data()));
-    }
+    if (url.startsWith('/api/staff/list')) return __ok(await __all());
     const m = url.match(/^\/api\/staff\/responses\/([\w-]+)$/);
     if (m) {
-      const db = await __need(), ref = db.doc('responses/' + m[1]);
-      if ((opt.method || 'GET') === 'GET') { const s = await ref.get(); return s.exists ? __ok(JSON.parse(JSON.stringify(s.data()))) : __ok({ error: '找不到這筆資料' }, 404); }
-      const body = JSON.parse(opt.body), cur = (await ref.get()).data() || {}, answers = JSON.parse(JSON.stringify(cur.answers || {}));
+      const cur = await __get(m[1]);
+      if (!cur) return __ok({ error: '找不到這筆資料' }, 404);
+      if ((opt.method || 'GET') === 'GET') return __ok(cur);
+      const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
       for (const [k, v] of Object.entries(body.answers || {})) if (__STAFF_STEPS.has(k)) answers[k] = v;
       const dec = __CFG.steps.find(s => s.type === 'decision');
-      await ref.set({ ...cur, answers, decision: dec ? answers[dec.id]?.choice ?? null : null, discussed_at: new Date().toISOString(), discussed_by: '試用帳號' });
+      await __put(m[1], { ...cur, answers, decision: dec ? answers[dec.id]?.choice ?? null : null, discussed_at: new Date().toISOString(), discussed_by: '試用帳號' });
       return __ok({ ok: true });
     }
     return __ok({ error: 'not found' }, 404);
@@ -77,7 +110,7 @@ const __style = t => { const el = document.createElement('style'); el.textConten
 __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500;font:15px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}
 .trialbar a[aria-current=page]{background:#001F62}`);
-const __bar = `<div class="trialbar"><b>試用版：資料會真的儲存，請用假資料，勿輸入真實病人資料</b>
+const __bar = `<div class="trialbar"><b>試用版：請用假資料，勿輸入真實病人資料<br><small id="trialMode" style="font-weight:400">確認資料存放方式中…</small></b>
   <a href="#patient" ${__isStaff ? '' : 'aria-current="page"'}>病人端</a><a href="#staff" ${__isStaff ? 'aria-current="page"' : ''}>醫護討論頁</a></div>`;
 if (__case) window.SDM_STAFF_ID = __case;
 __style(__isStaff && !__case ? %s : %s);
@@ -92,6 +125,7 @@ document.addEventListener('click', e => {
   else if (href === '/admin') e.preventDefault();
 });
 window.addEventListener('hashchange', () => location.reload());
+if (__mode) __setMode(__mode);
 """ % tuple(json.dumps(x, ensure_ascii=False) for x in [cfg, mods, staff_css, sdm_css, staff_body, sdm_body, staff_js, sdm_js])
 
 html = '<title>SDM 試用版</title>\n<script>\n' + shim + '\n</script>\n'
