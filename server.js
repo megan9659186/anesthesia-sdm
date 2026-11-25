@@ -236,6 +236,7 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
     if (step.type === 'guide') for (const q of step.questions) {
       const tag = step.audience === 'survey' ? '滿意度' : '回答';
       cols.push({ label: `[${tag}] ${q.reportLabel || q.short || q.text.replace(/\*\*/g, '')}`, get: a => { const v = A(a)[q.id]; return typeof v === 'number' ? v : labelOf(q.choices || step.choices, v); } });
+      if (q.answer) cols.push({ label: `[認知正確] ${q.id}`, get: a => A(a)[q.id] == null ? '' : (A(a)[q.id] === q.answer ? 1 : 0) });
     }
     if (step.type === 'result') {
       cols.push({ label: '[結果] 適合新選項', get: a => A(a).suitable == null ? '' : (A(a).suitable ? 1 : 0) });
@@ -315,6 +316,11 @@ function reportMetrics(cfg) {
       push(step, { label: `結果適合「${nm?.short || nm?.name || '新選項'}」人數`, f: rs => rs.filter(ok).length });
       push(step, { label: `結果適合「${nm?.short || nm?.name || '新選項'}」比例`, s: 'pct', f: rs => ratio(rs.filter(ok).length, rs.length) });
     }
+    if (step.type === 'guide' && step.questions.some(q => q.answer)) {
+      const qs = step.questions.filter(q => q.answer), score = r => qs.filter(q => A(r, step)[q.id] === q.answer).length;
+      push(step, { label: `小測驗平均答對題數（滿分${qs.length}）`, s: 'num', f: rs => avg(rs.map(score)) });
+      push(step, { label: '小測驗全部答對比例', s: 'pct', f: rs => ratio(rs.filter(r => score(r) === qs.length).length, rs.length) });
+    }
     if (step.type === 'guide') for (const q of step.questions.filter(q => (q.choices || step.choices || []).every(c => typeof c.value === 'number'))) {
       const vals = (q.choices || step.choices).map(c => c.value);
       push(step, { label: `${q.reportLabel || q.short || q.text.replace(/\*\*/g, '')}（平均，${Math.min(...vals)}–${Math.max(...vals)}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[q.id]).filter(x => typeof x === 'number')) });
@@ -375,7 +381,7 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     ['掃碼來源', '依 QR Code 的放置地點（網址的 src）統計；直接輸入網址或沒有標示地點者列為「直接開啟」'],
     ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
-    ['滿意度', '病人在討論後自行填寫；1–5 分，分數越高越好（越容易、越清楚、越滿意）；比例以該月已填滿意度的份數為分母'],
+    ['滿意度', '病人在醫護討論後自行填寫（含網頁使用、小測驗、成效評估）；1–5 分，分數越高越好；焦慮程度則是分數越高越擔心；比例以該月已填滿意度的份數為分母'],
     ['結果適合', '病人端依回答自動判斷的建議（規則見 config.json 的 result 頁），不是最後的共同決定'],
     ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
   ];

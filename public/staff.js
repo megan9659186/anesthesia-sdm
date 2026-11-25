@@ -72,7 +72,7 @@
     if (!r.survey_at) return null;
     const v = [];
     for (const s of cfg.steps.filter(s => s.audience === 'survey' && s.type === 'guide'))
-      for (const q of s.questions) { const x = r.answers[s.id]?.[q.id]; if (typeof x === 'number') v.push(x); }
+      for (const q of s.questions) { const x = r.answers[s.id]?.[q.id]; if (typeof x === 'number' && !q.noAvg) v.push(x); }
     return v.length ? { avg: v.reduce((a, b) => a + b, 0) / v.length } : null;
   }
 
@@ -119,12 +119,11 @@
       const resOpt = res ? cfg.options.find(o => o.id === res.option) : null;
       return `<a class="row${fresh.has(r.id) ? ' fresh' : ''}" href="/staff/r/${encodeURIComponent(r.id)}">
         <div class="who">${esc(b.name || '（未填姓名）')}　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
-        <span class="chips">${fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}</span>
+        <span class="chips">${fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
         ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 適合' : '👍 建議'}${esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
         <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
-          ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}
-          ${sc ? `<span class="chip sv">⭐ 滿意度 ${sc.avg.toFixed(1)} 分</span>` : r.discussed_at && hasSurvey ? '<span class="chip" style="background:#FCE8E6;color:#B3261E">滿意度未填</span>' : ''}</div>
+          ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>
       </a>`;
     }).join('') : `<div class="empty">${filter === 'todo' ? '目前沒有待討論的病人' : filter === 'nosurvey' ? '已討論的病人都填過滿意度了 👍' : '沒有符合的資料'}</div>`;
   }

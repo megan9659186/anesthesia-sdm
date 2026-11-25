@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "enabled": true,
   "draft": false,
   "hospital": "花蓮慈濟醫院",
@@ -14,8 +14,8 @@
     "compare": [
       {
         "label": "焦慮程度下降（SDM 前−後，平均）",
-        "before": "evaluation.anxietyBefore",
-        "after": "evaluation.anxietyAfter"
+        "before": "satisfaction.anxietyBefore",
+        "after": "satisfaction.anxietyAfter"
       }
     ]
   },
@@ -428,61 +428,6 @@
       ]
     },
     {
-      "id": "quiz",
-      "audience": "staff",
-      "type": "quiz",
-      "nav": "小測驗",
-      "speak": "接下來有五個小問題。請依照您的了解，點選「是」、「否」或「不知道」。答完會馬上告訴您正確答案，答錯沒有關係。五題都回答後，請按「下一步」。",
-      "title": "您了解了嗎？",
-      "intro": "請醫護人員念題目，依病人的回答點選；答完會顯示正確答案和說明，可藉此澄清病人的誤解。",
-      "choices": [
-        {
-          "value": "yes",
-          "label": "是"
-        },
-        {
-          "value": "no",
-          "label": "否"
-        },
-        {
-          "value": "unknown",
-          "label": "不知道"
-        }
-      ],
-      "questions": [
-        {
-          "id": "q1",
-          "text": "目前自費麻醉內含的鎮靜麻醉藥物，注射時容易有刺痛感？",
-          "answer": "yes",
-          "explain": "傳統藥物注射時可能會有刺痛感；新一代藥物幾乎不會痛。"
-        },
-        {
-          "id": "q2",
-          "text": "目前自費麻醉內含的鎮靜麻醉藥物，較容易引起心跳過慢、低血壓或低血氧？",
-          "answer": "yes",
-          "explain": "傳統藥物對心跳、呼吸、血壓的影響較多。"
-        },
-        {
-          "id": "q3",
-          "text": "目前自費麻醉內含的鎮靜麻醉藥物，較容易引起頭暈、噁心等症狀？",
-          "answer": "yes",
-          "explain": "傳統藥物術後頭暈、噁心嘔吐較常見。"
-        },
-        {
-          "id": "q4",
-          "text": "使用新一代鎮靜麻醉藥物，可以提升麻醉安全，且可以較快恢復清醒？",
-          "answer": "yes",
-          "explain": "新一代藥物作用時間短、可迅速甦醒，而且有解藥（逆轉劑）。"
-        },
-        {
-          "id": "q5",
-          "text": "使用新一代鎮靜麻醉藥物，較不容易造成低血氧及低血壓？",
-          "answer": "yes",
-          "explain": "研究顯示新一代藥物低血壓發生率較低（38.9% 比 61.8%）。"
-        }
-      ]
-    },
-    {
       "id": "decision",
       "audience": "staff",
       "type": "decision",
@@ -534,14 +479,8 @@
       "type": "form",
       "nav": "討論紀錄",
       "title": "討論紀錄",
-      "intro": "記錄這次討論的醫護人員與重點。",
+      "intro": "記錄這次討論的重點。",
       "fields": [
-        {
-          "id": "discussedByName",
-          "label": "討論的醫護人員姓名",
-          "type": "text",
-          "required": true
-        },
         {
           "id": "role",
           "label": "職稱",
@@ -564,7 +503,7 @@
         },
         {
           "id": "with",
-          "label": "參與討論者",
+          "label": "參與討論者（可複選）",
           "type": "checkbox",
           "options": [
             {
@@ -585,93 +524,16 @@
       ]
     },
     {
-      "id": "evaluation",
-      "audience": "staff",
-      "type": "form",
-      "nav": "成效評估",
-      "speak": "最後，請告訴我們這份工具和這次討論對您有沒有幫助。每一題請點選一到五分，一分是完全沒有，五分是非常多。完成後，請按「下一步」。",
-      "title": "這份工具對您有幫助嗎？",
-      "intro": "討論結束後，請病人（或家屬）填寫。請圈選最符合您感受的數字（1 = 完全沒有，5 = 非常多）。",
-      "fields": [
-        {
-          "id": "e1",
-          "reportLabel": "了解藥物並幫助做決定",
-          "label": "這份決策工具讓您了解鎮靜麻醉藥物，並幫助您能做出決定？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        },
-        {
-          "id": "e2",
-          "reportLabel": "幫助思考優缺點",
-          "label": "這份決策工具能幫助您思考鎮靜麻醉藥物的優點及缺點？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        },
-        {
-          "id": "e3",
-          "reportLabel": "知道麻醉風險考量",
-          "label": "這份決策工具幫助您知道，麻醉風險有哪些考量，對您做決定來說是很重要的？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        },
-        {
-          "id": "e4",
-          "reportLabel": "能跟醫師說出在意的事",
-          "label": "這份決策工具讓您了解麻醉認知及風險，可以跟醫生講您最在意的是什麼？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        },
-        {
-          "id": "anxietyBefore",
-          "reportLabel": "SDM 前焦慮程度",
-          "label": "還沒有進行這次「醫病共享決策」前，面對目前的醫療問題，您的焦慮程度？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        },
-        {
-          "id": "anxietyAfter",
-          "reportLabel": "SDM 後焦慮程度",
-          "label": "經過這次醫病共享決策後，您的焦慮程度？",
-          "type": "scale",
-          "required": true,
-          "min": 1,
-          "max": 5,
-          "minLabel": "完全沒有",
-          "maxLabel": "非常多"
-        }
-      ]
-    },
-    {
       "id": "satisfaction",
       "audience": "survey",
       "type": "guide",
       "nav": "滿意度",
-      "title": "滿意度調查",
+      "title": "滿意度與回饋",
       "intro": "一次一題，點選最符合您感受的答案。",
       "questions": [
         {
           "id": "easy",
-          "part": "網頁使用",
+          "part": "網頁好不好用",
           "reportLabel": "網頁填寫容易度",
           "text": "這個網頁，**填起來會不會很難**？",
           "choices": [
@@ -704,7 +566,7 @@
         },
         {
           "id": "understand",
-          "part": "網頁使用",
+          "part": "網頁好不好用",
           "reportLabel": "內容容易理解",
           "text": "網頁裡的內容，**容易看得懂**嗎？",
           "choices": [
@@ -737,7 +599,7 @@
         },
         {
           "id": "time",
-          "part": "網頁使用",
+          "part": "網頁好不好用",
           "reportLabel": "填寫時間適當",
           "text": "填寫的**時間會不會太久**？",
           "choices": [
@@ -769,19 +631,71 @@
           ]
         },
         {
-          "id": "readable",
-          "part": "網頁使用",
-          "reportLabel": "字體與按鈕清楚",
-          "text": "**字的大小和按鈕**，看得清楚、好按嗎？",
+          "id": "q1",
+          "part": "小測驗",
+          "quiz": true,
+          "reportLabel": "小測驗：新一代藥物醒得比較快",
+          "text": "新一代藥物，檢查完**醒來比較快**嗎？",
+          "choices": [
+            {
+              "value": "yes",
+              "label": "是",
+              "icon": "⭕"
+            },
+            {
+              "value": "no",
+              "label": "不是",
+              "icon": "✖️"
+            },
+            {
+              "value": "unknown",
+              "label": "不知道",
+              "icon": "❓"
+            }
+          ],
+          "answer": "yes",
+          "explain": "新一代藥物作用時間短，醒來比較快。"
+        },
+        {
+          "id": "q2",
+          "part": "小測驗",
+          "quiz": true,
+          "reportLabel": "小測驗：新一代藥物需要另外自費",
+          "text": "新一代藥物**不用另外付錢**，對嗎？",
+          "choices": [
+            {
+              "value": "yes",
+              "label": "是",
+              "icon": "⭕"
+            },
+            {
+              "value": "no",
+              "label": "不是",
+              "icon": "✖️"
+            },
+            {
+              "value": "unknown",
+              "label": "不知道",
+              "icon": "❓"
+            }
+          ],
+          "answer": "no",
+          "explain": "新一代藥物需要**另外自費 1,800 元**；傳統藥物已包含在自費麻醉費用內。"
+        },
+        {
+          "id": "helpful",
+          "part": "討論之後",
+          "reportLabel": "了解優缺點並幫助做決定",
+          "text": "這次的說明和討論，有幫助您**了解兩種藥物、做出決定**嗎？",
           "choices": [
             {
               "value": 5,
-              "label": "非常清楚好按",
+              "label": "非常有幫助",
               "icon": "😀"
             },
             {
               "value": 4,
-              "label": "清楚好按",
+              "label": "有幫助",
               "icon": "🙂"
             },
             {
@@ -791,30 +705,31 @@
             },
             {
               "value": 2,
-              "label": "有點不清楚",
+              "label": "不太有幫助",
               "icon": "🙁"
             },
             {
               "value": 1,
-              "label": "很不清楚",
+              "label": "完全沒幫助",
               "icon": "😣"
             }
           ]
         },
         {
-          "id": "clear",
+          "id": "anxietyBefore",
           "part": "討論之後",
-          "reportLabel": "討論後更清楚怎麼選",
-          "text": "和醫護人員討論後，您對**要選哪一種藥物**更清楚了嗎？",
+          "noAvg": true,
+          "reportLabel": "SDM 前焦慮程度",
+          "text": "**討論之前**，您對這次麻醉有多擔心？",
           "choices": [
             {
-              "value": 5,
-              "label": "非常清楚",
+              "value": 1,
+              "label": "完全不擔心",
               "icon": "😀"
             },
             {
-              "value": 4,
-              "label": "清楚",
+              "value": 2,
+              "label": "有一點擔心",
               "icon": "🙂"
             },
             {
@@ -823,13 +738,47 @@
               "icon": "😐"
             },
             {
-              "value": 2,
-              "label": "不太清楚",
+              "value": 4,
+              "label": "很擔心",
               "icon": "🙁"
             },
             {
+              "value": 5,
+              "label": "非常擔心",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "anxietyAfter",
+          "part": "討論之後",
+          "noAvg": true,
+          "reportLabel": "SDM 後焦慮程度",
+          "text": "**討論之後**，您對這次麻醉還有多擔心？",
+          "choices": [
+            {
               "value": 1,
-              "label": "完全不清楚",
+              "label": "完全不擔心",
+              "icon": "😀"
+            },
+            {
+              "value": 2,
+              "label": "有一點擔心",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 4,
+              "label": "很擔心",
+              "icon": "🙁"
+            },
+            {
+              "value": 5,
+              "label": "非常擔心",
               "icon": "😣"
             }
           ]
@@ -1088,6 +1037,6 @@
   "survey": {
     "title": "滿意度調查",
     "thanks": "謝謝您的回饋！醫護團隊已經收到，會用來改善這個網頁。",
-    "speak": "每一題，請點選最符合您感受的答案。點選後會自動跳到下一題。"
+    "speak": "每一題，請點選最符合您感受的答案。"
   }
 }

@@ -50,8 +50,8 @@ samples = [
     'answers': ans({ 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'examDate': md(-1) },
                    { 'age65': 'yes', 'chronic': 'yes', 'osa': 'no', 'bmi': 'no', 'airway': 'no', 'ponv': 'no', 'anxious': 'no', 'fast': 'yes', 'dizzy': 'no', 'cost': 'yes' },
                    { 'suitable': True, 'option': 'remimazolam', 'risk': ['age65', 'chronic'], 'prefer': ['fast'], 'costConcern': False },
-                   { 'decision': { 'choice': 'remimazolam', 'readiness': { 'sure1': 'yes', 'sure2': 'yes', 'sure3': 'yes', 'sure4': 'yes' } },
-                     'satisfaction': { 'easy': 5, 'understand': 4, 'time': 4, 'readable': 5, 'clear': 5, 'overall': 5, 'who': 'self' },
+                   { 'decision': { 'choice': 'remimazolam', 'readiness': { 'sure1': 'yes', 'sure2': 'yes', 'sure3': 'yes', 'sure4': 'yes' } }, 'discussion': { 'role': 'nurse', 'with': ['patient', 'family'] },
+                     'satisfaction': { 'easy': 5, 'understand': 4, 'time': 4, 'q1': 'yes', 'q2': 'yes', 'helpful': 5, 'anxietyBefore': 4, 'anxietyAfter': 2, 'overall': 5, 'who': 'self' },
                      'surveyComment': { 'comment': '一題一題很好按，字很大看得清楚。' } }) },
 ]
 mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'icon': cfg.get('icon') }]

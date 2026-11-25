@@ -346,7 +346,12 @@
       <div class="gq-choices${choices.length > 3 ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
         const on = a[q.id] === c.value;
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${esc(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
-      }).join('')}</div></div>`;
+      }).join('')}</div>${q.answer && a[q.id] != null ? guideFeedback(s, q, a[q.id]) : ''}</div>`;
+  };
+  // 小測驗題（有 answer）：點選後顯示對錯與說明，看完再按「下一題」
+  const guideFeedback = (s, q, v) => {
+    const ok = v === q.answer, right = (q.choices || s.choices).find(c => c.value === q.answer);
+    return `<div class="feedback ${ok ? 'ok' : 'no'} gq-fb"><b>${ok ? '✔ 答對了！' : `正確答案是「${esc(right?.label || q.answer)}」`}</b>${q.explain ? `<div class="fb-ex">${md(q.explain)}</div>` : ''}</div>`;
   };
   function bindGuide(s) {
     const q = visibleQs(s)[gpos(s)], choices = q.choices || s.choices;
@@ -354,6 +359,12 @@
       ans(s.id)[q.id] = choices.find(c => String(c.value) === b.dataset.v).value; save();
       app.querySelectorAll('.gq-btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
+      if (q.answer) {
+        app.querySelector('.gq-fb')?.remove();
+        app.querySelector('.gq').insertAdjacentHTML('beforeend', guideFeedback(s, q, ans(s.id)[q.id]));
+        app.querySelector('.gq-fb').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
       const tok = ++advTok;
       setTimeout(() => { if (tok === advTok) goNext(); }, 450);
     }));
@@ -393,8 +404,9 @@
   function guideAnswersHtml(g, a, title) {
     const rows = g.questions.filter(q => a[q.id] != null).map(q => {
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
-      const hot = q.risk || q.prefer ? a[q.id] === 'yes' : false;
-      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? '<small>（依年齡）</small>' : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}</div></div>`;
+      const hot = q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
+      const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
+      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? '<small>（依年齡）</small>' : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
     return rows.length ? `<div class="card"><h3 class="group-title">${md(title || g.title)}</h3>${rows.join('')}</div>` : '';
   }

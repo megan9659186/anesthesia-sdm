@@ -56,8 +56,10 @@
     const durs = rows.map(r => r.duration_sec).filter(x => x > 0 && x < 7200);
     const avgDur = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length / 60 * 10) / 10 : '—';
     const done = rows.filter(r => r.discussed_at), nd = done.length;
-    const quiz = stepsOf('quiz')[0];
-    const qr = quiz?.audience === 'staff' ? done : rows;
+    // 小測驗：舊的 quiz 頁，或滿意度（guide）裡有 answer 的題目
+    const gq = cfg.steps.find(s => s.type === 'guide' && s.questions.some(q => q.answer));
+    const quiz = stepsOf('quiz')[0] || (gq && { ...gq, questions: gq.questions.filter(q => q.answer) });
+    const qr = quiz?.audience === 'staff' ? done : quiz?.audience === 'survey' ? rows.filter(r => r.survey_at) : rows;
     const avgQuiz = quiz && qr.length ? (qr.reduce((a, r) => a + quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length, 0) / qr.length).toFixed(1) + ` / ${quiz.questions.length}` : '—';
     const dec = stepsOf('decision')[0];
     const dr = dec?.audience === 'staff' ? done : rows;
@@ -90,7 +92,9 @@
       }
       if (s.type === 'guide') {
         const numeric = q => (q.choices || s.choices || []).every(c => typeof c.value === 'number');
-        const nq = s.questions.filter(numeric), yq = s.questions.filter(q => !numeric(q) && (q.choices || s.choices || []).some(c => c.value === 'yes'));
+        const nq = s.questions.filter(numeric), yq = s.questions.filter(q => !numeric(q) && !q.answer && (q.choices || s.choices || []).some(c => c.value === 'yes'));
+        const aq = s.questions.filter(q => q.answer);
+        if (aq.length) out.push(panel(`小測驗（各題答對率）${tag}`, barRows(aq.map(q => [strip(q.reportLabel || q.text), rs.filter(r => A(r, s)[q.id] === q.answer).length]), n)));
         if (nq.length) out.push(panel(`${strip(s.title)}（平均分數）${tag}`, barRows(nq.map(q => {
           const v = rs.map(r => A(r, s)[q.id]).filter(x => typeof x === 'number'), avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
           return [strip(q.reportLabel || q.text), avg, `${v.length ? avg.toFixed(2) : '—'} / 5`];
