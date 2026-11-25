@@ -390,13 +390,16 @@
     };
     // 拖動：依手指位置換算成最近的格子
     const at = e => { const r = bar.getBoundingClientRect(); return SLIDER_VALS[Math.min(4, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / 5))))]; };
-    bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; pick(at(e)); });
+    // 放開手指（點選或拖完）後，停一下讓病人看到選了什麼，再自動跳下一題；再碰一次拉條就取消跳題
+    const advance = () => { const tok = ++advTok; setTimeout(() => { if (tok === advTok) goNext(); }, 700); };
+    bar.addEventListener('pointerdown', e => { advTok++; bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; pick(at(e)); });
     bar.addEventListener('pointermove', e => { if (bar.dataset.drag) pick(at(e)); });
-    ['pointerup', 'pointercancel'].forEach(t => bar.addEventListener(t, () => { delete bar.dataset.drag; }));
+    bar.addEventListener('pointerup', () => { if (!bar.dataset.drag) return; delete bar.dataset.drag; advance(); });
+    bar.addEventListener('pointercancel', () => { delete bar.dataset.drag; });
     pts.forEach(b => b.addEventListener('keydown', e => {
       const cur = ans(s.id)[q.id] ?? 0;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = Math.min(2, Math.max(-2, cur + (e.key === 'ArrowLeft' ? -1 : 1))); pick(v); pts[v + 2].focus(); }
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(Number(b.dataset.v)); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(Number(b.dataset.v)); advance(); }
     }));
   }
 
