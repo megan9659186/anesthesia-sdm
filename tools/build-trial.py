@@ -28,6 +28,21 @@ mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'ic
 shim = r"""
 const __CFG = %s, __MODS = %s;
 const __STAFF_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'staff').map(s => s.id));
+const __SURVEY_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'survey').map(s => s.id));
+// 與 server.js 的 computeResults 相同：送出時重算病人端結果
+function __results(answers) {
+  const gp = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
+  for (const rs of __CFG.steps.filter(s => s.type === 'result' && !s.audience)) {
+    const g = __CFG.steps.find(x => x.id === rs.from); if (!g) continue;
+    const a = (answers[g.id] = answers[g.id] || {});
+    for (const q of g.questions) if (q.auto) { const v = gp(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
+    const yes = q => a[q.id] === 'yes';
+    const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
+    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, v]) => a[k] === v);
+    const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
+    answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
+  }
+}
 // 資料存放：登入且有權限 → claude.ai 共享資料庫（多人共用）；沒有帳號或沒有寫入權限 → 這台裝置的瀏覽器（單機示範）
 const __dbP = (async () => {
   try { return window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { return null; }
@@ -80,15 +95,27 @@ window.fetch = async (url, opt = {}) => {
     if (url.startsWith('/api/modules/')) return __ok(__CFG);
     if (url === '/api/responses' && opt.method === 'POST') {
       const body = JSON.parse(opt.body), answers = body.answers || {};
-      for (const k of __STAFF_STEPS) delete answers[k];
+      for (const s of __CFG.steps.filter(s => s.audience)) delete answers[s.id];
+      __results(answers);
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '');
       const receipt = __receipt(), now = new Date();
       const started = body.startedAt ? new Date(body.startedAt) : null;
       await __put(id, { id, receipt, module_id: __CFG.id, module_version: __CFG.version || '', created_at: now.toISOString(),
-        duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', decision: null, discussed_at: null, discussed_by: null, answers });
-      return __ok({ ok: true, receipt }, 201);
+        duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', decision: null, discussed_at: null, discussed_by: null, survey_at: null, answers });
+      return __ok({ ok: true, receipt, id }, 201);
     }
     if (url.startsWith('/api/staff/list')) return __ok(await __all());
+    const sm = url.match(/^\/api\/survey\/([\w-]+)$/);
+    if (sm) {
+      const cur = await __get(sm[1]);
+      if (!cur) return __ok({ error: '找不到這份滿意度調查' }, 404);
+      if ((opt.method || 'GET') === 'GET') return __ok({ module_id: cur.module_id, receipt: cur.receipt, done: !!cur.survey_at });
+      if (cur.survey_at) return __ok({ error: '已經填寫過了' }, 409);
+      const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
+      for (const [k, v] of Object.entries(body.answers || {})) if (__SURVEY_STEPS.has(k)) answers[k] = v;
+      await __put(sm[1], { ...cur, answers, survey_at: new Date().toISOString() });
+      return __ok({ ok: true }, 201);
+    }
     const m = url.match(/^\/api\/staff\/responses\/([\w-]+)$/);
     if (m) {
       const cur = await __get(m[1]);
@@ -104,8 +131,12 @@ window.fetch = async (url, opt = {}) => {
   } catch (e) { return __ok({ error: e.message || String(e) }, 500); }
 };
 
-// 畫面切換：#（空）病人端、#staff 醫護清單、#case-<id> 醫護討論
+// 畫面切換：#（空）病人端、#staff 醫護清單、#case-<id> 醫護討論、#survey-<id> 滿意度
 const __h = location.hash, __case = (__h.match(/^#case-([\w-]+)$/) || [])[1], __isStaff = __h === '#staff' || !!__case;
+const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1];
+if (__survey) window.SDM_SURVEY_ID = __survey;
+window.SDM_SURVEY_URL = id => '#survey-' + id;
+window.SDM_NO_QR = true;
 const __style = t => { const el = document.createElement('style'); el.textContent = t; document.head.appendChild(el); };
 __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500;font:15px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}

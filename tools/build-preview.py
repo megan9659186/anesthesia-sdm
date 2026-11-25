@@ -16,10 +16,16 @@ js = (root/'public'/'sdm.js').read_text('utf8')
 shim = """
 window.SDM_MODULE_ID = %s;
 const __CFG = %s;
+// 滿意度：#survey-preview 進入滿意度頁（預覽不存檔）
+window.SDM_SURVEY_URL = id => '#survey-' + id;
+{ const m = location.hash.match(/^#survey-([\\w-]+)$/); if (m) window.SDM_SURVEY_ID = m[1]; }
+window.addEventListener('hashchange', () => location.reload());
 window.fetch = async (url, opt) => {
   const ok = (b, s=200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
-  if (String(url).startsWith('/api/modules/')) return ok(__CFG);
-  if (url === '/api/responses') { console.log('預覽模式，送出資料：', JSON.parse(opt.body)); return ok({ ok: true, receipt: '預覽-0000' }, 201); }
+  url = String(url);
+  if (url.startsWith('/api/modules/')) return ok(__CFG);
+  if (url === '/api/responses') { console.log('預覽模式，送出資料：', JSON.parse(opt.body)); return ok({ ok: true, receipt: '預覽-0000', id: 'preview' }, 201); }
+  if (url.startsWith('/api/survey/')) return (opt && opt.method === 'POST') ? ok({ ok: true }, 201) : ok({ module_id: __CFG.id, receipt: '預覽-0000', done: false });
   return ok({ error: 'preview' }, 404);
 };
 """ % (json.dumps(mid), json.dumps(cfg, ensure_ascii=False))

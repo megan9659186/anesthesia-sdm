@@ -82,8 +82,21 @@
     const total = rows.length, out = [];
     for (const s of cfg.steps) {
       // 醫護討論項目（audience: staff）只統計已完成討論者
-      const rs = s.audience === 'staff' ? rows.filter(r => r.discussed_at) : rows, n = rs.length;
-      const tag = s.audience === 'staff' ? `（已討論 ${n} 人）` : '';
+      const rs = s.audience === 'staff' ? rows.filter(r => r.discussed_at) : s.audience === 'survey' ? rows.filter(r => r.survey_at) : rows, n = rs.length;
+      const tag = s.audience === 'staff' ? `（已討論 ${n} 人）` : s.audience === 'survey' ? `（已填 ${n} 人）` : '';
+      if (s.type === 'result') {
+        const nm = id => strip(cfg.options.find(o => o.id === id)?.name || id);
+        out.push(panel('病人端結果', barRows([[`適合：${nm(s.suitable.option)}`, rs.filter(r => A(r, s).suitable === true).length], [`建議：${nm(s.other.option)}`, rs.filter(r => A(r, s).suitable === false).length]], n)));
+      }
+      if (s.type === 'guide') {
+        const numeric = q => (q.choices || s.choices || []).every(c => typeof c.value === 'number');
+        const nq = s.questions.filter(numeric), yq = s.questions.filter(q => !numeric(q) && (q.choices || s.choices || []).some(c => c.value === 'yes'));
+        if (nq.length) out.push(panel(`${strip(s.title)}（平均分數）${tag}`, barRows(nq.map(q => {
+          const v = rs.map(r => A(r, s)[q.id]).filter(x => typeof x === 'number'), avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
+          return [strip(q.reportLabel || q.text), avg, `${v.length ? avg.toFixed(2) : '—'} / 5`];
+        }), 5)));
+        if (yq.length) out.push(panel(`${strip(s.title)}（回答「是」的比例）${tag}`, barRows(yq.map(q => [strip(q.short || q.text), rs.filter(r => A(r, s)[q.id] === 'yes').length]), n)));
+      }
       if (s.type === 'decision') {
         out.push(panel('最後共同決定' + tag, barRows(allOptions(s).map(o => [strip(o.name), rs.filter(r => A(r, s).choice === o.id).length]), n)));
         if (s.readiness) out.push(panel('決策準備度（回答「是」的比例）' + tag, barRows(s.readiness.items.map(it => [it.text, rs.filter(r => A(r, s).readiness?.[it.id] === s.readiness.choices[0].value).length]), n)));

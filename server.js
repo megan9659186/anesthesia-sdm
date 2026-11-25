@@ -108,7 +108,7 @@ db.exec(`
 `);
 
 // 舊資料庫補上醫護討論欄位
-for (const col of ['discussed_at TEXT', 'discussed_by TEXT']) {
+for (const col of ['discussed_at TEXT', 'discussed_by TEXT', 'survey_at TEXT']) {
   try { db.exec(`ALTER TABLE responses ADD COLUMN ${col}`); } catch (e) { /* 已存在 */ }
 }
 
@@ -187,7 +187,26 @@ function deny(res) {
 }
 const requireAdmin = (req, res) => isAdmin(req) || deny(res);
 const requireStaff = (req, res) => !!staffUser(req) || deny(res);
-const staffStepIds = cfg => new Set((cfg.steps || []).filter(s => s.audience === 'staff').map(s => s.id));
+const stepIdsOf = (cfg, aud) => new Set((cfg.steps || []).filter(s => s.audience === aud).map(s => s.id));
+const staffStepIds = cfg => stepIdsOf(cfg, 'staff');
+const surveyStepIds = cfg => stepIdsOf(cfg, 'survey');
+
+// ---------- 病人端結果（result 頁）：伺服器重算一次再存，避免前端被竄改 ----------
+// 與 public/sdm.js 的 computeResult 規則相同
+const getPathOf = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
+function computeResults(cfg, answers) {
+  for (const rs of (cfg.steps || []).filter(s => s.type === 'result' && !s.audience)) {
+    const g = cfg.steps.find(x => x.id === rs.from); if (!g) continue;
+    const a = (answers[g.id] ??= {});
+    for (const q of g.questions) if (q.auto) { const v = getPathOf(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
+    const yes = q => a[q.id] === 'yes';
+    const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
+    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, v]) => a[k] === v);
+    const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
+    answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
+  }
+  return answers;
+}
 function makeReceipt() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -214,6 +233,15 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
       cols.push({ label: `[勾選] 符合項數`, get: a => (A(a).checked || []).length });
       if (step.threshold) cols.push({ label: `[勾選] 達門檻(≥${step.threshold})`, get: a => (A(a).checked || []).length >= step.threshold ? 1 : 0 });
     }
+    if (step.type === 'guide') for (const q of step.questions) {
+      const tag = step.audience === 'survey' ? '滿意度' : '回答';
+      cols.push({ label: `[${tag}] ${q.reportLabel || q.short || q.text.replace(/\*\*/g, '')}`, get: a => { const v = A(a)[q.id]; return typeof v === 'number' ? v : labelOf(q.choices || step.choices, v); } });
+    }
+    if (step.type === 'result') {
+      cols.push({ label: '[結果] 適合新選項', get: a => A(a).suitable == null ? '' : (A(a).suitable ? 1 : 0) });
+      cols.push({ label: '[結果] 建議', get: a => (cfg.options || []).find(o => o.id === A(a).option)?.name ?? '' });
+      cols.push({ label: '[結果] 符合身體狀況項數', get: a => (A(a).risk || []).length });
+    }
     if (step.type === 'preference') for (const it of step.items)
       cols.push({ label: `[在意] ${it.text}`, get: a => labelOf(step.scale, A(a)[it.id]) });
     if (step.type === 'quiz') {
@@ -234,13 +262,14 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
 const csvEsc = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function buildCsv(cfg, rows) {
   const cols = csvColumns(cfg);
-  const head = ['回條編號', '填寫時間', '模組版本', '花費秒數', '來源', '醫護討論時間', '討論帳號', ...cols.map(c => c.label)];
+  const head = ['回條編號', '填寫時間', '模組版本', '花費秒數', '來源', '醫護討論時間', '討論帳號', '滿意度填寫時間', ...cols.map(c => c.label)];
   const lines = [head.map(csvEsc).join(',')];
   for (const r of rows) {
     const ans = maskAnswers(cfg, JSON.parse(r.answers));
     const t = new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
     const dt = r.discussed_at ? new Date(r.discussed_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '';
-    lines.push([r.receipt, t, r.module_version, r.duration_sec, sourceLabel(r.source), dt, r.discussed_by || '', ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
+    const st = r.survey_at ? new Date(r.survey_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) : '';
+    lines.push([r.receipt, t, r.module_version, r.duration_sec, sourceLabel(r.source), dt, r.discussed_by || '', st, ...cols.map(c => c.get(ans))].map(csvEsc).join(','));
   }
   return '﻿' + lines.join('\r\n'); // BOM 讓 Excel 正確顯示中文
 }
@@ -255,11 +284,16 @@ function reportMetrics(cfg) {
   const M = []; // { label, s(樣式), f(rows) }
   const A = (r, step) => r.ans[step.id] || {};
   // 醫護討論才填的項目（audience: staff），分母只算已完成醫護討論的份數
-  const scope = step => step.audience === 'staff' ? rs => rs.filter(r => r.discussed_at) : rs => rs;
+  // 滿意度（audience: survey）分母只算已填滿意度的份數
+  const scope = step => step.audience === 'staff' ? rs => rs.filter(r => r.discussed_at) : step.audience === 'survey' ? rs => rs.filter(r => r.survey_at) : rs => rs;
   const push = (step, m) => { const sc = scope(step), f = m.f; M.push({ ...m, f: rs => f(sc(rs)) }); };
   M.push({ label: '填寫份數', f: rs => rs.length });
   M.push({ label: '完成醫護討論份數', f: rs => rs.filter(r => r.discussed_at).length });
   M.push({ label: '完成醫護討論比例', s: 'pct', f: rs => ratio(rs.filter(r => r.discussed_at).length, rs.length) });
+  if ((cfg.steps || []).some(s => s.audience === 'survey')) {
+    M.push({ label: '填寫滿意度份數', f: rs => rs.filter(r => r.survey_at).length });
+    M.push({ label: '填寫滿意度比例', s: 'pct', f: rs => ratio(rs.filter(r => r.survey_at).length, rs.length) });
+  }
   M.push({ label: '平均填寫時間（分）', s: 'num', f: rs => { const v = avg(rs.map(r => r.duration_sec).filter(x => x > 0 && x < 7200)); return v == null ? null : v / 60; } });
   for (const step of cfg.steps) {
     if (step.type === 'decision') for (const o of [...cfg.options, ...(step.extraChoices || [])]) {
@@ -274,6 +308,16 @@ function reportMetrics(cfg) {
       const hi = r => (A(r, step).checked || []).length >= step.threshold;
       push(step, { label: `高風險人數（勾選≥${step.threshold}項）`, f: rs => rs.filter(hi).length });
       push(step, { label: '高風險比例', s: 'pct', f: rs => ratio(rs.filter(hi).length, rs.length) });
+    }
+    if (step.type === 'result') {
+      const ok = r => A(r, step).suitable === true;
+      const nm = (cfg.options || []).find(o => o.id === step.suitable?.option);
+      push(step, { label: `結果適合「${nm?.short || nm?.name || '新選項'}」人數`, f: rs => rs.filter(ok).length });
+      push(step, { label: `結果適合「${nm?.short || nm?.name || '新選項'}」比例`, s: 'pct', f: rs => ratio(rs.filter(ok).length, rs.length) });
+    }
+    if (step.type === 'guide') for (const q of step.questions.filter(q => (q.choices || step.choices || []).every(c => typeof c.value === 'number'))) {
+      const vals = (q.choices || step.choices).map(c => c.value);
+      push(step, { label: `${q.reportLabel || q.short || q.text.replace(/\*\*/g, '')}（平均，${Math.min(...vals)}–${Math.max(...vals)}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[q.id]).filter(x => typeof x === 'number')) });
     }
     if (step.type === 'quiz') {
       const score = r => step.questions.filter(q => A(r, step)[q.id] === q.answer).length;
@@ -304,8 +348,8 @@ function buildReport(cfg, dbRows, { from, to, user }) {
   if (months.length > 1) summary.push(line('全部合計', rows));
   // 原始資料（不含個資）
   const cols = csvColumns(cfg, { noSensitive: true });
-  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已醫護討論', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
-    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, sourceLabel(r.source), r.discussed_at ? '是' : '否',
+  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已醫護討論', '已填滿意度', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
+    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, sourceLabel(r.source), r.discussed_at ? '是' : '否', r.survey_at ? '是' : '否',
       ...cols.map(c => { const v = c.get(r.ans); return typeof v === 'number' ? v : (v ?? ''); })])];
   // 掃碼來源：每月各來源份數
   const srcs = [...new Set(rows.map(r => sourceLabel(r.source)))].sort();
@@ -331,12 +375,14 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     ['掃碼來源', '依 QR Code 的放置地點（網址的 src）統計；直接輸入網址或沒有標示地點者列為「直接開啟」'],
     ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
+    ['滿意度', '病人在討論後自行填寫；1–5 分，分數越高越好（越容易、越清楚、越滿意）；比例以該月已填滿意度的份數為分母'],
+    ['結果適合', '病人端依回答自動判斷的建議（規則見 config.json 的 result 頁），不是最後的共同決定'],
     ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
   ];
   return buildXlsx([
     { name: '每月摘要', rows: summary, widths: [12, ...M.map(() => 15)], freeze: 1 },
     { name: '掃碼來源', rows: bySrc, widths: [12, ...srcs.map(() => 14), 10], freeze: 1 },
-    { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, 10, ...cols.map(() => 18)], freeze: 1 },
+    { name: '原始資料（不含個資）', rows: raw, widths: [16, 10, 20, 10, 8, 10, 10, ...cols.map(() => 18)], freeze: 1 },
     { name: '說明', rows: info, widths: [16, 60] }
   ]);
 }
@@ -358,6 +404,8 @@ const server = http.createServer(async (req, res) => {
     // 病人端頁面
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, PUBLIC_DIR, 'index.html');
     if (req.method === 'GET' && /^\/sdm\/[\w-]+\/?$/.test(p)) return serveFile(res, PUBLIC_DIR, 'sdm.html');
+    // 滿意度調查（病人用自己的手機開，所以對外開放；只能寫入滿意度題目、讀不到個資）
+    if (req.method === 'GET' && /^\/survey\/[\w-]+\/?$/.test(p)) return serveFile(res, PUBLIC_DIR, 'sdm.html');
     if (req.method === 'GET' && (p === '/admin' || p === '/admin/')) {
       if (!requireAdmin(req, res)) return;
       return serveFile(res, PUBLIC_DIR, 'admin.html');
@@ -395,7 +443,9 @@ const server = http.createServer(async (req, res) => {
       const cfg = mods[body.moduleId];
       if (!cfg || cfg.enabled === false) return send(res, 400, { error: '模組不存在' });
       if (typeof body.answers !== 'object' || body.answers === null) return send(res, 400, { error: '資料格式錯誤' });
-      for (const k of staffStepIds(cfg)) delete body.answers[k]; // 醫護討論的欄位只能由醫護端填寫
+      // 醫護討論、滿意度的欄位只能由各自的頁面填寫
+      for (const s of cfg.steps.filter(s => s.audience)) delete body.answers[s.id];
+      computeResults(cfg, body.answers);
       for (const step of cfg.steps.filter(s => s.type === 'form' && s.audience !== 'staff')) {
         for (const f of step.fields) {
           const v = body.answers[step.id]?.[f.id];
@@ -412,7 +462,23 @@ const server = http.createServer(async (req, res) => {
                   VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
         .run(id, receipt, cfg.id, cfg.version || '', new Date().toISOString(), started && !isNaN(started) ? started.toISOString() : null,
           duration, String(body.source || '').slice(0, 50), decision, JSON.stringify(body.answers), String(req.headers['user-agent'] || '').slice(0, 300));
-      return send(res, 201, { ok: true, receipt });
+      return send(res, 201, { ok: true, receipt, id });
+    }
+
+    // 滿意度調查 API（公開；以填寫 ID 識別，ID 為隨機 UUID）
+    m = p.match(/^\/api\/survey\/([\w-]+)$/);
+    if (m) {
+      const row = db.prepare('SELECT id, receipt, module_id, survey_at, answers FROM responses WHERE id=?').get(m[1]);
+      if (!row || !mods[row.module_id]) return send(res, 404, { error: '找不到這份滿意度調查' });
+      if (req.method === 'GET') return send(res, 200, { module_id: row.module_id, receipt: row.receipt, done: !!row.survey_at });
+      if (req.method === 'POST') {
+        if (row.survey_at) return send(res, 409, { error: '已經填寫過了' });
+        const cfg = mods[row.module_id], body = JSON.parse(await readBody(req, 32 * 1024));
+        const allowed = surveyStepIds(cfg), answers = JSON.parse(row.answers);
+        for (const [k, v] of Object.entries(body.answers || {})) if (allowed.has(k) && v && typeof v === 'object') answers[k] = v;
+        db.prepare('UPDATE responses SET answers=?, survey_at=? WHERE id=?').run(JSON.stringify(answers), new Date().toISOString(), row.id);
+        return send(res, 201, { ok: true });
+      }
     }
 
     // 醫護討論 API（醫護或後台帳號）
@@ -423,9 +489,10 @@ const server = http.createServer(async (req, res) => {
         const mod = url.searchParams.get('module');
         const days = Math.min(Number(url.searchParams.get('days')) || 14, 366);
         const since = new Date(Date.now() - days * 86400000).toISOString();
-        const rows = db.prepare('SELECT id, receipt, module_id, created_at, discussed_at, discussed_by, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
+        const rows = db.prepare('SELECT id, receipt, module_id, created_at, discussed_at, discussed_by, survey_at, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
           .all(mod, since).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
-        logAdmin(req, '醫護查看清單', `${mod}，近 ${days} 天，${rows.length} 筆`);
+        // 清單每 15 秒自動更新；只有第一次載入（或手動切換條件）才記錄，避免稽核紀錄被自動更新灌滿
+        if (url.searchParams.get('auto') !== '1') logAdmin(req, '醫護查看清單', `${mod}，近 ${days} 天，${rows.length} 筆`);
         return send(res, 200, rows);
       }
       m = p.match(/^\/api\/staff\/responses\/([\w-]+)$/);
@@ -435,7 +502,7 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'GET') {
           logAdmin(req, '醫護開啟病人資料', row.receipt);
           const { user_agent, ...rest } = row;
-          return send(res, 200, { ...rest, answers: JSON.parse(row.answers) });
+          return send(res, 200, { ...rest, answers: JSON.parse(row.answers), public_url: PUBLIC_URL });
         }
         if (req.method === 'PUT') {
           const cfg = mods[row.module_id];

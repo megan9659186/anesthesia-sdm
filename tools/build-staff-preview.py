@@ -32,19 +32,27 @@ from datetime import datetime, timedelta, timezone
 now = datetime.now(timezone.utc)
 iso = lambda h: (now - timedelta(hours=h)).isoformat()
 md = lambda n: (datetime.now(timezone(timedelta(hours=8))) + timedelta(days=n)).strftime('%Y-%m-%d')
+def ans(age, screen, result, extra=None):
+    d = { 'basic': { 'consent': True, **age }, 'screen': screen, 'result': result }
+    d.update(extra or {})
+    return d
 samples = [
-  { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(1), 'discussed_at': None, 'discussed_by': None, 'decision': None,
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'relation': 'family', 'patientType': 'opd', 'examDate': md(0), 'examTime': 'am',
-                            'education': 'elementary', 'prevAnesthesia': 'no', 'examDoctor': '' },
-                 'risk': { 'checked': ['age65', 'cv', 'osa', 'female', 'anxious'] },
-                 'questions': { 'question': '我媽媽有在吃抗凝血劑，檢查前需要停藥嗎？自費 1,800 元可以刷卡嗎？' } } },
-  { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'discussed_at': None, 'discussed_by': None, 'decision': None,
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人乙', 'idLast4': '1234', 'age': 45, 'sex': 'M', 'relation': 'self', 'patientType': 'opd', 'examDate': md(1), 'examTime': 'pm' },
-                 'risk': { 'checked': ['nonSmoker'] } } },
-  { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'discussed_at': iso(24), 'discussed_by': 'drwang', 'decision': 'remimazolam',
-    'answers': { 'basic': { 'consent': True, 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'relation': 'self', 'patientType': 'ipd', 'examDate': md(-1), 'examTime': 'am' },
-                 'risk': { 'checked': ['age65', 'chronic', 'cv'] },
-                 'decision': { 'choice': 'remimazolam', 'readiness': { 'sure1': 'yes', 'sure2': 'yes', 'sure3': 'yes', 'sure4': 'yes' } } } },
+  { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(1), 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+    'answers': ans({ 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'examDate': md(0) },
+                   { 'age65': 'yes', 'chronic': 'yes', 'osa': 'yes', 'bmi': 'no', 'airway': 'no', 'ponv': 'unknown', 'anxious': 'yes', 'fast': 'yes', 'dizzy': 'yes', 'cost': 'yes' },
+                   { 'suitable': True, 'option': 'remimazolam', 'risk': ['age65', 'chronic', 'osa', 'anxious'], 'prefer': ['fast', 'dizzy'], 'costConcern': False },
+                   { 'questions': { 'question': '我媽媽有在吃抗凝血劑，檢查前需要停藥嗎？自費 1,800 元可以刷卡嗎？' } }) },
+  { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+    'answers': ans({ 'name': '範例病人乙', 'idLast4': '1234', 'age': 45, 'sex': 'M', 'examDate': md(1) },
+                   { 'age65': 'no', 'chronic': 'no', 'osa': 'no', 'bmi': 'no', 'airway': 'no', 'ponv': 'no', 'anxious': 'no', 'fast': 'no', 'dizzy': 'no', 'cost': 'no' },
+                   { 'suitable': False, 'option': 'traditional', 'risk': [], 'prefer': [], 'costConcern': True }) },
+  { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'discussed_at': iso(24), 'discussed_by': 'drwang', 'survey_at': iso(23.5), 'decision': 'remimazolam',
+    'answers': ans({ 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'examDate': md(-1) },
+                   { 'age65': 'yes', 'chronic': 'yes', 'osa': 'no', 'bmi': 'no', 'airway': 'no', 'ponv': 'no', 'anxious': 'no', 'fast': 'yes', 'dizzy': 'no', 'cost': 'yes' },
+                   { 'suitable': True, 'option': 'remimazolam', 'risk': ['age65', 'chronic'], 'prefer': ['fast'], 'costConcern': False },
+                   { 'decision': { 'choice': 'remimazolam', 'readiness': { 'sure1': 'yes', 'sure2': 'yes', 'sure3': 'yes', 'sure4': 'yes' } },
+                     'satisfaction': { 'easy': 5, 'understand': 4, 'time': 4, 'readable': 5, 'clear': 5, 'overall': 5, 'who': 'self' },
+                     'surveyComment': { 'comment': '一題一題很好按，字很大看得清楚。' } }) },
 ]
 mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'icon': cfg.get('icon') }]
 
@@ -57,6 +65,7 @@ window.fetch = async (url, opt = {}) => {
   if (url === '/api/modules') return __ok(__MODS);
   if (url.startsWith('/api/modules/')) return __ok(__CFG);
   if (url.startsWith('/api/staff/list')) return __ok(__ROWS);
+  if (url.startsWith('/api/survey/')) return (opt.method === 'POST') ? __ok({ ok: true }, 201) : __ok({ module_id: __CFG.id, receipt: '範例', done: false });
   const m = url.match(/^\\/api\\/staff\\/responses\\/(.+)$/);
   if (m && (opt.method || 'GET') === 'GET') return __ok(JSON.parse(JSON.stringify(__ROWS.find(r => r.id === m[1]))));
   if (m) return __ok({ ok: true });
@@ -64,10 +73,14 @@ window.fetch = async (url, opt = {}) => {
 };
 // 以 #case-<id> 切換「病人清單」與「討論頁」
 const __case = (location.hash.match(/^#case-(\\w+)$/) || [])[1];
+const __survey = (location.hash.match(/^#survey-(\\w+)$/) || [])[1];
+window.SDM_NO_QR = true;
+window.SDM_SURVEY_URL = id => '#survey-' + id;
+if (__survey) window.SDM_SURVEY_ID = __survey;
 const __add = (tag, text) => { const el = document.createElement(tag); el.textContent = text; document.head.appendChild(el); return el; };
 const __banner = '<div style="background:#FFF3D6;color:#8A5A00;text-align:center;padding:6px 16px;font:15px/1.5 system-ui,sans-serif">預覽模式：病人都是範例資料，按「儲存」不會存檔</div>';
-if (__case) {
-  window.SDM_STAFF_ID = __case;
+if (__case || __survey) {
+  if (__case) window.SDM_STAFF_ID = __case;
   __add('style', %s);
   document.body.innerHTML = __banner + %s;
   const s = document.createElement('script'); s.textContent = %s; document.body.appendChild(s);
