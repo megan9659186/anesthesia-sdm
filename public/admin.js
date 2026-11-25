@@ -92,7 +92,11 @@
       }
       if (s.type === 'guide') {
         const numeric = q => (q.choices || s.choices || []).every(c => typeof c.value === 'number');
-        const nq = s.questions.filter(numeric), yq = s.questions.filter(q => !numeric(q) && !q.answer && (q.choices || s.choices || []).some(c => c.value === 'yes'));
+        const nq = s.questions.filter(q => q.type !== 'slider' && numeric(q)), yq = s.questions.filter(q => q.type !== 'slider' && !numeric(q) && !q.answer && (q.choices || s.choices || []).some(c => c.value === 'yes'));
+        const sq = s.questions.filter(q => q.type === 'slider');
+        // 拉條：各格人數（-2 … +2）
+        if (sq.length) out.push(panel(`在意的事（左右拉條）${tag}`, stackRows(sq.map(q => [`${strip(q.left.text)} ↔ ${strip(q.right.text)}`, [-2, -1, 0, 1, 2].map(v => rs.filter(r => A(r, s)[q.id] === v).length), n]),
+          [{ label: '非常同意左邊' }, { label: '有點同意左邊' }, { label: '差不多' }, { label: '有點同意右邊' }, { label: '非常同意右邊' }])));
         const aq = s.questions.filter(q => q.answer);
         if (aq.length) out.push(panel(`小測驗（各題答對率）${tag}`, barRows(aq.map(q => [strip(q.reportLabel || q.text), rs.filter(r => A(r, s)[q.id] === q.answer).length]), n)));
         if (nq.length) out.push(panel(`${strip(s.title)}（平均分數）${tag}`, barRows(nq.map(q => {

@@ -36,9 +36,10 @@ function __results(answers) {
     const g = __CFG.steps.find(x => x.id === rs.from); if (!g) continue;
     const a = (answers[g.id] = answers[g.id] || {});
     for (const q of g.questions) if (q.auto) { const v = gp(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
-    const yes = q => a[q.id] === 'yes';
+    const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);
     const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
-    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, v]) => a[k] === v);
+    const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
+    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
     const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
     answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
   }

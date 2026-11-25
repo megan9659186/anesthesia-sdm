@@ -55,7 +55,9 @@
     if (SURVEY && state.surveyDone) text = cfg.survey?.thanks || '謝謝您！';
     else if (s.type === 'guide') {
       const q = visibleQs(s)[gpos(s)];
-      text = `${q.text}。${q.hint || ''}請點選：${(q.choices || s.choices).map(c => c.label).join('、')}。`;
+      text = q.type === 'slider'
+        ? `${q.text}。左邊：${q.left.text}。右邊：${q.right.text}。比較同意哪一邊，就點那一邊的數字；越靠邊，代表越同意。`
+        : `${q.text}。${q.hint || ''}請點選：${(q.choices || s.choices).map(c => c.label).join('、')}。`;
     } else if (s.type === 'result') { const r = computeResult(s); text = (r.suitable ? s.suitable : s.other).speak || ''; }
     else text = (state.receipt && s.speakAfterSubmit) || s.speak || `${s.title}。${s.intro || ''}`;
     text = plain(text);
@@ -342,6 +344,7 @@
   R.guide = s => {
     autoFill(s);
     const qs = visibleQs(s), i = gpos(s), q = qs[i], a = ans(s.id);
+    if (q.type === 'slider') return sliderHtml(s, q, qs, i, a[q.id]);
     const choices = q.choices || s.choices;
     return `<div class="card gq" data-q="${esc(q.id)}">
       <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
@@ -353,8 +356,53 @@
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${esc(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
       }).join('')}</div></div>`;
   };
+  // ---------- 左右拉條（guide 的 type: "slider"）----------
+  // 兩邊各一個理由，值 -2～+2：負數同意左邊、正數同意右邊、0 兩邊差不多。可以點數字，也可以拖動
+  const SLIDER_VALS = [-2, -1, 0, 1, 2];
+  const sideOpt = side => cfg.options.find(o => o.id === side.option);
+  function sliderCaption(q, v) {
+    if (v == null) return '請點選數字';
+    if (v === 0) return '兩邊差不多';
+    const side = v < 0 ? q.left : q.right, o = sideOpt(side);
+    return `${Math.abs(v) === 2 ? '非常同意' : '有點同意'}${v < 0 ? '左邊' : '右邊'}${o ? `（傾向${o.short || o.name}）` : ''}`;
+  }
+  function sliderHtml(s, q, qs, i, v) {
+    const lc = sideOpt(q.left)?.color || '#1E88C8', rc = sideOpt(q.right)?.color || '#E08A00';
+    return `<div class="card gq gs" data-q="${esc(q.id)}" style="--lc:${esc(lc)};--rc:${esc(rc)}">
+      <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
+      <div class="gq-text">${md(q.text)}</div>
+      <div class="gs-sides"><div class="gs-side l${v < 0 ? ' on' : ''}"><div class="gs-tag">← 左邊</div>${md(q.left.text)}</div><div class="gs-side r${v > 0 ? ' on' : ''}"><div class="gs-tag">右邊 →</div>${md(q.right.text)}</div></div>
+      <div class="gs-bar" role="radiogroup" aria-label="比較同意哪一邊">
+        <div class="gs-track" aria-hidden="true"></div>
+        ${SLIDER_VALS.map(n => `<button type="button" class="gs-pt${v === n ? ' on' : ''}${n < 0 ? ' l' : n > 0 ? ' r' : ''}" role="radio" aria-checked="${v === n}" data-v="${n}" aria-label="${esc(sliderCaption(q, n))}"><span class="gs-dot"></span><span class="gs-num">${Math.abs(n)}</span></button>`).join('')}
+      </div>
+      <div class="gs-cap${v == null ? ' muted' : ''}">${esc(sliderCaption(q, v))}</div></div>`;
+  }
+  function bindSlider(s, q) {
+    const bar = app.querySelector('.gs-bar'), pts = [...bar.querySelectorAll('.gs-pt')];
+    const pick = v => {
+      if (ans(s.id)[q.id] === v) return;
+      ans(s.id)[q.id] = v; save();
+      pts.forEach(b => { const on = Number(b.dataset.v) === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      app.querySelector('.gs-side.l').classList.toggle('on', v < 0); app.querySelector('.gs-side.r').classList.toggle('on', v > 0);
+      const cap = app.querySelector('.gs-cap'); cap.textContent = sliderCaption(q, v); cap.classList.remove('muted');
+      app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
+    };
+    // 拖動：依手指位置換算成最近的格子
+    const at = e => { const r = bar.getBoundingClientRect(); return SLIDER_VALS[Math.min(4, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / 5))))]; };
+    bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; pick(at(e)); });
+    bar.addEventListener('pointermove', e => { if (bar.dataset.drag) pick(at(e)); });
+    ['pointerup', 'pointercancel'].forEach(t => bar.addEventListener(t, () => { delete bar.dataset.drag; }));
+    pts.forEach(b => b.addEventListener('keydown', e => {
+      const cur = ans(s.id)[q.id] ?? 0;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = Math.min(2, Math.max(-2, cur + (e.key === 'ArrowLeft' ? -1 : 1))); pick(v); pts[v + 2].focus(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(Number(b.dataset.v)); }
+    }));
+  }
+
   function bindGuide(s) {
     const q = visibleQs(s)[gpos(s)], choices = q.choices || s.choices;
+    if (q.type === 'slider') return bindSlider(s, q);
     app.querySelectorAll('.gq-btn').forEach(b => b.addEventListener('click', () => {
       ans(s.id)[q.id] = choices.find(c => String(c.value) === b.dataset.v).value; save();
       app.querySelectorAll('.gq-btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
@@ -369,9 +417,12 @@
   function computeResult(rs) {
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) return null;
     autoFill(g);
-    const a = ans(g.id), yes = q => a[q.id] === 'yes';
+    // 拉條：+1、+2（同意右邊）視同「是」
+    const a = ans(g.id), yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);
     const risk = g.questions.filter(q => q.risk && yes(q)), prefer = g.questions.filter(q => q.prefer && yes(q));
-    const blocked = Object.entries(rs.preferUnless || {}).some(([k, v]) => a[k] === v);
+    // preferUnless：{ "cost": "no" } 或拉條 { "cost": { "lte": -1 } }
+    const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
+    const blocked = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
     const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1));
     return { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern: blocked };
   }
@@ -397,6 +448,10 @@
   // 醫護端：病人在 guide 的每一題回答
   function guideAnswersHtml(g, a, title) {
     const rows = g.questions.filter(q => a[q.id] != null).map(q => {
+      if (q.type === 'slider') {
+        const v = a[q.id], txt = v === 0 ? '兩邊差不多' : `${Math.abs(v) === 2 ? '非常' : '有點'}同意：${md(v < 0 ? q.left.text : q.right.text)}`;
+        return `<div class="sum-row${q.prefer && v >= 1 ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}</div><div class="v">${txt}<small class="slv">（${v > 0 ? '+' : ''}${v}）</small></div></div>`;
+      }
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
       const hot = q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';

@@ -199,9 +199,10 @@ function computeResults(cfg, answers) {
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) continue;
     const a = (answers[g.id] ??= {});
     for (const q of g.questions) if (q.auto) { const v = getPathOf(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
-    const yes = q => a[q.id] === 'yes';
+    const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
     const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
-    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, v]) => a[k] === v);
+    const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
+    const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
     const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
     answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
   }
@@ -321,6 +322,9 @@ function reportMetrics(cfg) {
       push(step, { label: `小測驗平均答對題數（滿分${qs.length}）`, s: 'num', f: rs => avg(rs.map(score)) });
       push(step, { label: '小測驗全部答對比例', s: 'pct', f: rs => ratio(rs.filter(r => score(r) === qs.length).length, rs.length) });
     }
+    if (step.type === 'guide') for (const q of step.questions.filter(q => q.type === 'slider')) {
+      push(step, { label: `${q.reportLabel || q.short}（拉條平均，-2～+2，正數傾向右邊）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[q.id]).filter(x => typeof x === 'number')) });
+    }
     if (step.type === 'guide') for (const q of step.questions.filter(q => (q.choices || step.choices || []).every(c => typeof c.value === 'number'))) {
       const vals = (q.choices || step.choices).map(c => c.value);
       push(step, { label: `${q.reportLabel || q.short || q.text.replace(/\*\*/g, '')}（平均，${Math.min(...vals)}–${Math.max(...vals)}分）`, s: 'num', f: rs => avg(rs.map(r => A(r, step)[q.id]).filter(x => typeof x === 'number')) });
@@ -382,6 +386,7 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
     ['滿意度', '病人在醫護討論後自行填寫（含網頁使用、小測驗、成效評估）；1–5 分，分數越高越好；焦慮程度則是分數越高越擔心；比例以該月已填滿意度的份數為分母'],
+    ['拉條題', '在意的事用左右拉條回答：-2、-1 同意左邊（傳統藥物的理由），0 兩邊差不多，+1、+2 同意右邊（新一代藥物的理由）'],
     ['結果適合', '病人端依回答自動判斷的建議（規則見 config.json 的 result 頁），不是最後的共同決定'],
     ['個資', '本檔案不含身分證字號、姓名、電話等個資欄位']
   ];

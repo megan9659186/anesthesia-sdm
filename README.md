@@ -96,6 +96,7 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 | `preference` | 價值偏好（在意程度）；`leansTo` 設定各答案傾向哪個選項 | 各題答案分布 |
 | `decision` | 最後決定＋決策準備度 | 決定分布、準備度 |
 | `guide` | **一次一題**的大按鈕問答（適合長者）；題目可設 `risk`（身體狀況）、`prefer`（在意的事）、`auto`（例如依年齡自動回答）、各題自訂 `choices`（數字值會算平均分數） | 各題「是」比例或平均分數 |
+| `guide` 的拉條題 | 題目加 `"type": "slider"`、`left`／`right`（各一個理由與 `option`）：左右各一個理由，點數字或拖動，值 -2～+2（負數同意左邊、正數同意右邊）；+1、+2 視同「是」，`preferUnless` 可寫 `{ "cost": { "lte": -1 } }` | 各格人數、拉條平均 |
 | `result` | 依 `from` 指定的 guide 回答給出建議：`risk` 符合 `riskAtLeast` 項以上，或 `prefer` 符合 `preferAtLeast` 項以上且沒有 `preferUnless` 的回答 → `suitable`，否則 `other`；伺服器送出時會重算一次存起來；`more` 可列出 reference 頁放在「想多了解」 | 結果分布 |
 | `summary` | 確認送出，產生回條編號（可列印）；`afterSubmitTips` 送出後的提醒、`surveyCta` 滿意度按鈕文字 | — |
 

@@ -324,3 +324,30 @@ details.more .more-body { padding: 0 18px 16px; }
 .btn.danger.solid { background: var(--bad); color: #fff; }
 .btn.danger { background: #fff; color: var(--bad); border: 2px solid var(--bad); }
 .btn.danger:hover { background: var(--bad-soft); }
+
+/* 左右拉條（guide 的 slider 題） */
+.gs .gq-text { margin-bottom: 12px; }
+.gs-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+.gs-side { border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 1rem; line-height: 1.55; background: #fff; transition: background .15s, border-color .15s; }
+.gs-side.l { border-top: 8px solid var(--lc); }
+.gs-side.r { border-top: 8px solid var(--rc); text-align: right; }
+.gs-side.l.on { border-color: var(--lc); background: color-mix(in srgb, var(--lc) 10%, #fff); }
+.gs-side.r.on { border-color: var(--rc); background: color-mix(in srgb, var(--rc) 10%, #fff); }
+.gs-tag { font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.gs-bar { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin: 14px 0 0; touch-action: none; user-select: none; }
+.gs-track { position: absolute; left: 10%; right: 10%; top: 26px; height: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--lc), #C9D3DE 50%, var(--rc)); }
+.gs-pt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; padding: 0; cursor: pointer; color: var(--ink); min-height: 86px; }
+.gs-dot { width: 42px; height: 42px; margin-top: 10px; border-radius: 50%; background: #fff; border: 4px solid #A9B6C4; transition: transform .12s, background .12s, border-color .12s; }
+.gs-pt.l .gs-dot { border-color: var(--lc); }
+.gs-pt.r .gs-dot { border-color: var(--rc); }
+.gs-num { font-size: 1.2rem; font-weight: 800; }
+.gs-pt.on .gs-dot { transform: scale(1.35); background: #5B6B7D; border-color: #fff; box-shadow: 0 0 0 4px #5B6B7D; }
+.gs-pt.l.on .gs-dot { background: var(--lc); box-shadow: 0 0 0 4px var(--lc); }
+.gs-pt.r.on .gs-dot { background: var(--rc); box-shadow: 0 0 0 4px var(--rc); }
+.gs-pt:focus-visible { outline: none; }
+.gs-pt:focus-visible .gs-dot { box-shadow: 0 0 0 5px var(--brand-soft), 0 0 0 8px var(--brand); }
+.gs-ends { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); }
+.gs-cap { margin-top: 6px; font-size: 1.15rem; font-weight: 800; color: #0B3D6B; background: var(--brand-soft); border-radius: 12px; padding: 8px 12px; }
+.gs-cap.muted { color: var(--muted); font-weight: 400; background: var(--bg); }
+.slv { color: var(--muted); font-weight: 400; margin-left: 4px; }

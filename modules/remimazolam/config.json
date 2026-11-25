@@ -1,5 +1,5 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "enabled": true,
   "draft": false,
   "hospital": "花蓮慈濟醫院",
@@ -253,43 +253,66 @@
         },
         {
           "id": "fast",
+          "type": "slider",
           "part": "您在意的事",
-          "icon": "⏰",
-          "prefer": true,
           "short": "希望快點清醒",
-          "text": "檢查完，您希望能**快一點醒過來**嗎？"
+          "text": "您**比較同意哪一邊**？",
+          "left": {
+            "option": "traditional",
+            "text": "檢查完**慢一點醒**也沒關係"
+          },
+          "right": {
+            "option": "remimazolam",
+            "text": "希望檢查完**快點清醒**"
+          },
+          "prefer": true
         },
         {
           "id": "dizzy",
+          "type": "slider",
           "part": "您在意的事",
-          "icon": "💫",
-          "prefer": true,
           "short": "在意醒來頭暈想吐",
-          "text": "醒來後，您很在意會不會**頭暈、想吐**嗎？"
+          "text": "您**比較同意哪一邊**？",
+          "left": {
+            "option": "traditional",
+            "text": "**不太在意**醒來頭暈、想吐"
+          },
+          "right": {
+            "option": "remimazolam",
+            "text": "**很在意**醒來頭暈、想吐"
+          },
+          "prefer": true
+        },
+        {
+          "id": "pain",
+          "type": "slider",
+          "part": "您在意的事",
+          "short": "怕打針會痛",
+          "text": "您**比較同意哪一邊**？",
+          "left": {
+            "option": "traditional",
+            "text": "打針會痛**沒關係**"
+          },
+          "right": {
+            "option": "remimazolam",
+            "text": "希望打針時**比較不痛**"
+          },
+          "prefer": true
         },
         {
           "id": "cost",
-          "part": "費用",
-          "icon": "💰",
-          "short": "可以接受自費",
-          "text": "新一代藥物需要**另外自費 1,800 元**，您可以接受嗎？",
-          "choices": [
-            {
-              "value": "yes",
-              "label": "可以",
-              "icon": "⭕"
-            },
-            {
-              "value": "no",
-              "label": "不行",
-              "icon": "✖️"
-            },
-            {
-              "value": "unknown",
-              "label": "還不確定",
-              "icon": "❓"
-            }
-          ]
+          "type": "slider",
+          "part": "您在意的事",
+          "short": "願意自費",
+          "text": "您**比較同意哪一邊**？",
+          "left": {
+            "option": "traditional",
+            "text": "希望**不要另外花錢**"
+          },
+          "right": {
+            "option": "remimazolam",
+            "text": "願意**自費 1,800 元**換取更安全、更舒適"
+          }
         }
       ]
     },
@@ -299,11 +322,13 @@
       "nav": "結果",
       "from": "screen",
       "title": "您的結果",
-      "rule": "符合 riskAtLeast 項以上的身體狀況（risk），或有 preferAtLeast 項以上在意的事（prefer）且費用不是「不行」→ 適合新一代藥物",
+      "rule": "符合 riskAtLeast 項以上的身體狀況（risk），或有 preferAtLeast 項以上在意的事（prefer：是、或拉條 +1/+2）且費用拉條不是偏左（-1/-2）→ 適合新一代藥物",
       "riskAtLeast": 2,
       "preferAtLeast": 1,
       "preferUnless": {
-        "cost": "no"
+        "cost": {
+          "lte": -1
+        }
       },
       "suitable": {
         "option": "remimazolam",
