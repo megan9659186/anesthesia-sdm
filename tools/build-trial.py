@@ -118,6 +118,19 @@ window.fetch = async (url, opt = {}) => {
       return __ok({ ok: true }, 201);
     }
     const m = url.match(/^\/api\/staff\/responses\/([\w-]+)$/);
+    if (m && opt.method === 'DELETE') {
+      // 刪除：本機與共享資料庫都刪；共享資料庫沒有權限時回報失敗
+      const all = __L.load(), hadLocal = !!all[m[1]];
+      if (hadLocal) { delete all[m[1]]; __L.save(all); }
+      const db = await __dbP;
+      if (db) {
+        let inDb = false;
+        try { inDb = (await db.doc('responses/' + m[1]).get()).exists; } catch (e) {}
+        if (inDb) { try { await db.doc('responses/' + m[1]).delete(); } catch (e) { return __ok({ error: '沒有刪除共享資料的權限，請洽試用版建立者' }, 403); } }
+        else if (!hadLocal) return __ok({ error: '找不到這筆資料' }, 404);
+      } else if (!hadLocal) return __ok({ error: '找不到這筆資料' }, 404);
+      return __ok({ ok: true });
+    }
     if (m) {
       const cur = await __get(m[1]);
       if (!cur) return __ok({ error: '找不到這筆資料' }, 404);
@@ -138,6 +151,7 @@ const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1];
 if (__survey) window.SDM_SURVEY_ID = __survey;
 window.SDM_SURVEY_URL = id => '#survey-' + id;
 window.SDM_NO_QR = true;
+window.SDM_CAN_DELETE = true;  // 試用版沒有後台，醫護討論頁可刪除誤填資料
 const __style = t => { const el = document.createElement('style'); el.textContent = t; document.head.appendChild(el); };
 __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500;font:15px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}

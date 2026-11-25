@@ -315,3 +315,8 @@ details.more .more-body { padding: 0 18px 16px; }
 @keyframes waitPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .wait-dot { animation: none; } }
 .gq-fb { text-align: left; margin-top: 14px; font-size: 1.05rem; }
+
+/* 試用版：刪除誤填資料 */
+.del-box { border-color: #F2B8B5; background: #FFF8F7; margin-top: 24px; }
+.btn.danger { background: #fff; color: var(--bad); border: 2px solid var(--bad); }
+.btn.danger:hover { background: var(--bad-soft); }
