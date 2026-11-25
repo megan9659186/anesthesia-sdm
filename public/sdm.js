@@ -421,7 +421,7 @@
       return `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>
         ${surveyArea(s)}
         ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
-        <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫（換下一位）</button></div>`;
+        <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫</button></div>`;
     }
     return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
   };

@@ -43,6 +43,12 @@
     .chip.sv { background:#FFF6CC; color:#6B5600; }
     .chip.nosv { background:#FCE8E6; color:#B3261E; }
     .chips { flex-wrap:wrap; justify-content:flex-end; }
+    /* 已討論：反灰、刪除線，仍可點進去查看 */
+    a.row.discussed { background:#ECEFF3; }
+    a.row.discussed .who, a.row.discussed .meta, a.row.discussed .res-line { color:#8A96A3; text-decoration:line-through; text-decoration-color:#8A96A3; }
+    a.row.discussed .res-line .chip { opacity:.6; }
+    a.row.discussed .chips { text-decoration:none; }
+    a.row.discussed:hover, a.row.discussed:focus-visible { background:#F4F6F9; }
     a.row.fresh { border-color:#E0A100; box-shadow:0 0 0 3px #FFF3D6; }
     .sv-items { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px 14px; font-size:15px; }
     .sv-item.low b { color:#B3261E; }
