@@ -230,7 +230,7 @@
     }
     // 試用版：可刪除誤填的資料（正式版請由後台 /admin 刪除，會留下操作紀錄）
     // 不用瀏覽器的 confirm()：claude.ai 預覽頁會擋掉跳出視窗，改在頁面上確認
-    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><div class="del-row"><span>資料填錯了？例如別的病人誤填、或輸入了真實病人資料。</span><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button></div>
+    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><div class="del-row"><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button></div>
       <div id="delConfirm" hidden><p class="del-warn">確定要刪除這位病人的<b>所有資料</b>（回答、討論紀錄、滿意度）嗎？<b>刪除後無法復原。</b></p>
       <div class="del-row"><button type="button" class="btn danger solid" id="btnDeleteYes">確定刪除</button><button type="button" class="btn ghost" id="btnDeleteNo">取消</button></div></div><div id="delErr"></div></div>` : '';
     return html.replace('回到病人清單</a></p>', '回到病人清單</a></p>' + del) + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('');
