@@ -118,7 +118,7 @@
       const res = resultOf(r), sc = surveyScore(r);
       const resOpt = res ? cfg.options.find(o => o.id === res.option) : null;
       return `<a class="row${fresh.has(r.id) ? ' fresh' : ''}${r.discussed_at ? ' discussed' : ''}" href="/staff/r/${encodeURIComponent(r.id)}" title="${r.discussed_at ? '已討論，點選可查看內容' : '點選開始討論'}">
-        <div class="who">${esc(b.name || '（未填姓名）')}　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
+        <div class="who"><span class="nm">${esc(b.name || '（未填姓名）')}</span>　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
         <span class="chips">${fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
         ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 適合' : '👍 建議'}${esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
         <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
