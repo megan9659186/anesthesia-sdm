@@ -225,7 +225,8 @@
           if (s.type === 'guide') surveyHtml.push(guideAnswersHtml(s, a, s.title));
           if (s.type === 'form') for (const f of s.fields) if (a[f.id]) surveyHtml.push(`<div class="callout info"><div class="ct">${md(f.label.replace(/（可以不填）/, ''))}</div><div>${esc(a[f.id])}</div></div>`);
         }
-      } else surveyHtml.push('<p class="intro">滿意度：病人尚未填寫（討論儲存後，可請病人掃 QR Code 填寫）。</p>');
+      } else if (rec.discussed_at) surveyHtml.push(surveyBox('這位病人還沒填滿意度', '已經討論過了，請病人掃描 QR Code 補填，或把這台裝置交給病人填寫。'));
+      else surveyHtml.push('<p class="intro">滿意度：儲存討論結果後，病人才能填寫。</p>');
     }
     return html + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('');
   };
@@ -401,20 +402,47 @@
   R.summary = s => {
     const hasSurvey = cfg.steps.some(x => x.audience === 'survey');
     if (STAFF && state.saved) return `<div class="card receipt"><div style="font-size:3rem">✅</div><p>討論結果已儲存。</p><div>回條編號</div><div class="code">${esc(patientRecord.receipt)}</div>${summaryRows()}</div>
-      ${hasSurvey ? (patientRecord.survey_at ? '<div class="callout info">這位病人已經填寫過滿意度。</div>' : `<div class="card survey-box"><h2>請病人填寫滿意度</h2>
-        <p>請病人用自己的手機掃描 QR Code，或把這台裝置交給病人填寫（約 1 分鐘）。填完後，醫護清單會馬上收到。</p>
-        <div id="surveyQr" class="qr"></div>
-        <a class="btn primary cta" href="${esc(surveyUrl(staffId))}">📝 在這台裝置填寫滿意度</a></div>`) : ''}
+      ${hasSurvey ? (patientRecord.survey_at ? '<div class="callout info">這位病人已經填寫過滿意度。</div>' : surveyBox('請病人填寫滿意度', '病人手機上送出後的畫面，現在會出現「填寫滿意度」按鈕；也可以請病人掃描 QR Code，或把這台裝置交給病人填寫（約 1 分鐘）。填完後，醫護清單會馬上收到。')) : ''}
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><a class="btn ghost" href="/staff" style="text-decoration:none">回到病人清單</a></div>`;
     if (state.receipt) {
       const tips = s.afterSubmitTips;
       return `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>
-        ${hasSurvey && state.responseId ? `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>` : ''}
+        ${surveyArea(s)}
         ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
         <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫（換下一位）</button></div>`;
     }
     return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
   };
+  const surveyBox = (title, text) => `<div class="card survey-box"><h2>${esc(title)}</h2><p>${esc(text)}</p>
+    <div id="surveyQr" class="qr"></div><a class="btn primary cta" href="${esc(surveyUrl(staffId))}">📝 在這台裝置填寫滿意度</a></div>`;
+
+  // 病人端送出後：每 10 秒問一次，醫護儲存討論結果後才出現「填寫滿意度」按鈕
+  let surveyPoll = null;
+  function watchDiscussed() {
+    if (surveyPoll || !state.responseId || state.surveyState === 'filled') return;
+    const check = async () => {
+      try {
+        const j = await fetch(`/api/survey/${encodeURIComponent(state.responseId)}`).then(r => r.ok ? r.json() : null);
+        if (!j) return;
+        const next = j.done ? 'filled' : j.discussed ? 'open' : 'wait';
+        if (next !== state.surveyState) {
+          state.surveyState = next; save();
+          if (steps[state.idx].type === 'summary' && state.receipt) render();
+          if (next === 'open') try { navigator.vibrate?.(300); } catch (e) {}
+        }
+        if (next === 'filled') { clearInterval(surveyPoll); surveyPoll = null; }
+      } catch (e) {}
+    };
+    check(); surveyPoll = setInterval(check, 10000);
+  }
+  function surveyArea(s) {
+    if (!cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';
+    if (state.surveyState === 'filled') return '<div class="callout info no-print">滿意度已經填寫完成，謝謝您！</div>';
+    if (state.surveyState === 'open') return `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>`;
+    return `<div class="card wait-box no-print"><div class="wait-dot" aria-hidden="true"></div><div><b>${md(s.surveyWait || '請等待醫護人員和您討論')}</b>
+      <div class="intro" style="margin:4px 0 0">${md(s.surveyWaitNote || '討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。')}</div></div></div>`;
+  }
+
   function summaryRows() {
     const rows = [];
     for (const s of steps) {
@@ -427,8 +455,8 @@
     return rows.map(([k, v]) => `<div class="sum-row"><div class="k">${md(k)}</div><div class="v">${md(v)}</div></div>`).join('');
   }
 
-  R.surveyThanks = () => `<div class="card receipt"><div style="font-size:3.4rem">🙏</div>
-    <p class="big">${state.surveyDone === 'already' ? '這份滿意度已經填寫過了，謝謝您！' : md(cfg.survey?.thanks || '謝謝您的回饋！')}</p>
+  R.surveyThanks = () => `<div class="card receipt"><div style="font-size:3.4rem">${state.surveyDone === 'notyet' ? '⏳' : '🙏'}</div>
+    <p class="big">${state.surveyDone === 'notyet' ? '請先和醫護人員討論，討論完再填寫滿意度。' : state.surveyDone === 'already' ? '這份滿意度已經填寫過了，謝謝您！' : md(cfg.survey?.thanks || '謝謝您的回饋！')}</p>
     ${surveyRec?.receipt ? `<div>回條編號</div><div class="code">${esc(surveyRec.receipt)}</div>` : ''}</div>`;
 
   // ---------- 驗證 ----------
@@ -455,7 +483,7 @@
       const first = app.querySelector('.invalid');
       first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       const consentMissing = s.type === 'form' && s.fields.some(f => f.type === 'consent' && missing.includes(f.id));
-      showErr(consentMissing ? '請先勾選「我同意」' : badFormat.length ? badFormat.join('；') : s.type === 'guide' ? '請點選一個答案' : `還有 ${missing.length} 題沒有回答（紅框處）`);
+      showErr(consentMissing ? '請先勾選「我同意」' : badFormat.length ? badFormat.join('；') : s.type === 'guide' ? '請點選一個答案' : s.type === 'form' ? `請填寫：${missing.map(id => plain(s.fields.find(f => f.id === id)?.label || id)).join('、')}（紅框處）` : `還有 ${missing.length} 題沒有回答（紅框處）`);
     }
     return !missing.length;
   }
@@ -477,7 +505,8 @@
     const html = R[s.type] ? R[s.type](s) : `<p>未知的頁面類型：${esc(s.type)}</p>`;
     const hero = state.idx === 0 && !STAFF && !SURVEY ? `<div class="card hero"><div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(cfg.title)}</div>${cfg.estimatedMinutes ? `<div class="hero-min">⏱ 大約 ${cfg.estimatedMinutes} 分鐘</div>` : ''}</div>` : '';
     // guide 的標題與說明在題目卡片裡；其他頁面照常顯示標題
-    app.innerHTML = hero + (s.type === 'guide' ? '' : `<h1 class="step-title">${md(s.title)}</h1>${s.intro ? `<p class="intro">${md(s.intro)}</p>` : ''}`) + html;
+    const noHead = s.type === 'guide' || (s.type === 'summary' && (state.receipt || state.saved));  // 送出後不再顯示「按確認送出」的說明
+    app.innerHTML = hero + (noHead ? '' : `<h1 class="step-title">${md(s.title)}</h1>${s.intro ? `<p class="intro">${md(s.intro)}</p>` : ''}`) + html;
     ({ form: bindForm, checklist: bindChecklist, quiz: bindQuiz, preference: bindPreference, decision: bindDecision, guide: bindGuide })[s.type]?.(s);
     const sub = s.type === 'guide' ? gpos(s) / Math.max(visibleQs(s).length, 1) : 0;
     $('#progress').style.width = `${Math.min((state.idx + sub) / Math.max(steps.length - 1, 1), 1) * 100}%`;
@@ -489,7 +518,8 @@
     footer.hidden = !!(state.receipt || state.saved);
     $('#btnPrev').style.visibility = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'hidden' : 'visible';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
-    if (STAFF && state.saved) drawSurveyQr();
+    if (STAFF) drawSurveyQr();
+    if (!STAFF && !SURVEY && state.receipt) watchDiscussed();
     window.scrollTo(0, 0);
   }
 
@@ -528,7 +558,7 @@
         const sv = Object.fromEntries(cfg.steps.filter(x => x.audience === 'survey').map(x => [x.id, state.answers[x.id] || {}]));
         const r = await fetch(`/api/survey/${surveyId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: sv }) });
         const j = await r.json();
-        if (r.status === 409) state.surveyDone = 'already';
+        if (r.status === 409) state.surveyDone = j.notDiscussed ? 'notyet' : 'already';
         else if (!r.ok) throw new Error(j.error || '送出失敗');
         else state.surveyDone = true;
         clear(); render();
@@ -599,6 +629,7 @@
     } else if (SURVEY) {
       steps = c.steps.filter(x => x.audience === 'survey');
       if (surveyRec.done) state.surveyDone = 'already';
+      else if (surveyRec.discussed === false) state.surveyDone = 'notyet';
     } else steps = c.steps.filter(x => !x.audience);
     const modeName = STAFF ? '醫護討論' : SURVEY ? (c.survey?.title || '滿意度調查') : '醫病共享決策';
     document.title = `${c.title}｜${modeName}`;
@@ -615,6 +646,12 @@
     }
     const saved = load();
     if (saved && !saved.saved && !saved.surveyDone && saved.idx < steps.length) state = saved;
+    // 滿意度：還沒討論時，每 10 秒確認一次，討論完自動進入題目
+    if (SURVEY && state.surveyDone === 'notyet') {
+      const t = setInterval(async () => {
+        try { const j = await fetch(`/api/survey/${surveyId}`).then(r => r.json()); if (j.discussed) { clearInterval(t); state.surveyDone = j.done ? 'already' : false; render(); } } catch (e) {}
+      }, 10000);
+    }
     render();
   }).catch(() => { app.innerHTML = STAFF ? '<p class="err">找不到這筆填寫資料，或沒有權限。請回到 <a href="/staff">病人清單</a>。</p>' : SURVEY ? '<p class="err">找不到這份滿意度調查，請洽醫護人員。</p>' : '<p class="err">找不到這份決策輔助工具，請洽醫護人員。</p>'; document.querySelector('.footer-nav').hidden = true; });
 })();

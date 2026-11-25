@@ -88,6 +88,7 @@
     const basic = basicStep();
     const chk = cfg.steps.find(s => s.type === 'checklist');
     if (filter === 'survey') return drawSurvey();
+    const hasSurvey = cfg.steps.some(s => s.audience === 'survey');
     const dec = cfg.steps.find(s => s.type === 'decision');
     const field = id => basic?.fields.find(f => f.id === id);
     const q = $('#q').value.trim().toLowerCase();
@@ -97,12 +98,16 @@
     const dayIso = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
     const target = ex === 'pick' ? isoOf($('#py').value, $('#pm').value, $('#pd').value) : /^\d+$/.test(ex) ? dayIso(Number(ex)) : null;
     const examOk = r => { const v = examIso(r); return ex === 'all' || (ex === 'none' ? !v : v === target); };
-    const list = rows.filter(examOk).filter(r => filter === 'all' || (filter === 'done') === !!r.discussed_at)
+    const pass = r => filter === 'all' || (filter === 'nosurvey' ? r.discussed_at && !r.survey_at : (filter === 'done') === !!r.discussed_at);
+    const list = rows.filter(examOk).filter(pass)
       .filter(r => { const b = r.answers[basic?.id] || {}; return !q || r.receipt.toLowerCase().includes(q) || String(b.name || '').toLowerCase().includes(q) || String(b.idLast4 || '') === q; });
     const todo = rows.filter(r => !r.discussed_at).length;
     const suit = rows.filter(r => !r.discussed_at && resultOf(r)?.suitable).length;
     $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆${cfg.steps.some(x => x.type === 'result' && !x.audience) ? `（其中適合新一代藥物 ${suit} 筆）` : ''}`;
     document.title = `${todo ? `(${todo}) ` : ''}SDM 醫護討論`;
+    const nos = rows.filter(r => r.discussed_at && !r.survey_at).length;
+    const nb = document.querySelector('button[data-f=nosurvey]'); if (nb) { nb.hidden = !hasSurvey; nb.textContent = `滿意度未填${nos ? `（${nos}）` : ''}`; }
+    if (filter === 'nosurvey') $('#cnt').textContent = `已討論、還沒填滿意度 ${nos} 筆：點進去會出現 QR Code，可請病人補填`;
     $('#list').innerHTML = list.length ? list.map(r => {
       const b = r.answers[basic?.id] || {};
       const n = chk ? (r.answers[chk.id]?.checked || []).length : 0;
@@ -119,9 +124,9 @@
         <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}
-          ${sc ? `<span class="chip sv">⭐ 滿意度 ${sc.avg.toFixed(1)} 分</span>` : r.discussed_at && cfg.steps.some(s => s.audience === 'survey') ? '<span>滿意度未填</span>' : ''}</div>
+          ${sc ? `<span class="chip sv">⭐ 滿意度 ${sc.avg.toFixed(1)} 分</span>` : r.discussed_at && hasSurvey ? '<span class="chip" style="background:#FCE8E6;color:#B3261E">滿意度未填</span>' : ''}</div>
       </a>`;
-    }).join('') : `<div class="empty">${filter === 'todo' ? '目前沒有待討論的病人' : '沒有符合的資料'}</div>`;
+    }).join('') : `<div class="empty">${filter === 'todo' ? '目前沒有待討論的病人' : filter === 'nosurvey' ? '已討論的病人都填過滿意度了 👍' : '沒有符合的資料'}</div>`;
   }
 
   // 「滿意度回饋」分頁：依填寫時間由新到舊，每題分數與建議

@@ -109,8 +109,9 @@ window.fetch = async (url, opt = {}) => {
     if (sm) {
       const cur = await __get(sm[1]);
       if (!cur) return __ok({ error: '找不到這份滿意度調查' }, 404);
-      if ((opt.method || 'GET') === 'GET') return __ok({ module_id: cur.module_id, receipt: cur.receipt, done: !!cur.survey_at });
+      if ((opt.method || 'GET') === 'GET') return __ok({ module_id: cur.module_id, receipt: cur.receipt, discussed: !!cur.discussed_at, done: !!cur.survey_at });
       if (cur.survey_at) return __ok({ error: '已經填寫過了' }, 409);
+      if (!cur.discussed_at) return __ok({ error: '請先和醫護人員討論後再填寫', notDiscussed: true }, 409);
       const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
       for (const [k, v] of Object.entries(body.answers || {})) if (__SURVEY_STEPS.has(k)) answers[k] = v;
       await __put(sm[1], { ...cur, answers, survey_at: new Date().toISOString() });

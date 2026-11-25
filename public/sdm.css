@@ -308,3 +308,9 @@ details.more .more-body { padding: 0 18px 16px; }
 .survey-box .qr svg { width: min(240px, 70vw); height: auto; margin: 6px auto; display: block; }
 .sum-row.hot .v { color: #9A5B00; }
 .sum-row .k small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+
+/* 送出後：等待醫護討論 */
+.wait-box { display: flex; gap: 14px; align-items: center; border: 2px dashed var(--brand); background: var(--brand-soft); }
+.wait-dot { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--brand); animation: waitPulse 1.4s ease-in-out infinite; }
+@keyframes waitPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .wait-dot { animation: none; } }

@@ -450,6 +450,7 @@ const server = http.createServer(async (req, res) => {
         for (const f of step.fields) {
           const v = body.answers[step.id]?.[f.id];
           if (f.type === 'consent' && f.required && v !== true) return send(res, 400, { error: '需要同意個人資料蒐集告知事項才能送出' });
+          if (f.required && f.type !== 'consent' && (v == null || v === '' || (Array.isArray(v) && !v.length))) return send(res, 400, { error: `請填寫「${f.label}」` });
           if (f.pattern && v != null && v !== '' && !new RegExp(f.pattern).test(String(v))) return send(res, 400, { error: `「${f.label}」格式不正確` });
         }
       }
@@ -468,11 +469,13 @@ const server = http.createServer(async (req, res) => {
     // 滿意度調查 API（公開；以填寫 ID 識別，ID 為隨機 UUID）
     m = p.match(/^\/api\/survey\/([\w-]+)$/);
     if (m) {
-      const row = db.prepare('SELECT id, receipt, module_id, survey_at, answers FROM responses WHERE id=?').get(m[1]);
+      const row = db.prepare('SELECT id, receipt, module_id, discussed_at, survey_at, answers FROM responses WHERE id=?').get(m[1]);
       if (!row || !mods[row.module_id]) return send(res, 404, { error: '找不到這份滿意度調查' });
-      if (req.method === 'GET') return send(res, 200, { module_id: row.module_id, receipt: row.receipt, done: !!row.survey_at });
+      if (req.method === 'GET') return send(res, 200, { module_id: row.module_id, receipt: row.receipt, discussed: !!row.discussed_at, done: !!row.survey_at });
       if (req.method === 'POST') {
         if (row.survey_at) return send(res, 409, { error: '已經填寫過了' });
+        // 滿意度有「討論後」的題目，必須等醫護儲存討論結果後才能填
+        if (!row.discussed_at) return send(res, 409, { error: '請先和醫護人員討論後再填寫', notDiscussed: true });
         const cfg = mods[row.module_id], body = JSON.parse(await readBody(req, 32 * 1024));
         const allowed = surveyStepIds(cfg), answers = JSON.parse(row.answers);
         for (const [k, v] of Object.entries(body.answers || {})) if (allowed.has(k) && v && typeof v === 'object') answers[k] = v;

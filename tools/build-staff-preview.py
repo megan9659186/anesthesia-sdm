@@ -65,7 +65,7 @@ window.fetch = async (url, opt = {}) => {
   if (url === '/api/modules') return __ok(__MODS);
   if (url.startsWith('/api/modules/')) return __ok(__CFG);
   if (url.startsWith('/api/staff/list')) return __ok(__ROWS);
-  if (url.startsWith('/api/survey/')) return (opt.method === 'POST') ? __ok({ ok: true }, 201) : __ok({ module_id: __CFG.id, receipt: '範例', done: false });
+  if (url.startsWith('/api/survey/')) return (opt.method === 'POST') ? __ok({ ok: true }, 201) : __ok({ module_id: __CFG.id, receipt: '範例', done: false, discussed: true });
   const m = url.match(/^\\/api\\/staff\\/responses\\/(.+)$/);
   if (m && (opt.method || 'GET') === 'GET') return __ok(JSON.parse(JSON.stringify(__ROWS.find(r => r.id === m[1]))));
   if (m) return __ok({ ok: true });
