@@ -317,6 +317,10 @@ details.more .more-body { padding: 0 18px 16px; }
 .gq-fb { text-align: left; margin-top: 14px; font-size: 1.05rem; }
 
 /* 試用版：刪除誤填資料 */
-.del-box { border-color: #F2B8B5; background: #FFF8F7; margin-top: 24px; }
+.del-box { border-color: #F2B8B5; background: #FFF8F7; }
+.del-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.del-row > span { flex: 1 1 14em; color: var(--muted); font-size: .95rem; }
+.del-warn { color: var(--bad); margin: 0 0 10px; }
+.btn.danger.solid { background: var(--bad); color: #fff; }
 .btn.danger { background: #fff; color: var(--bad); border: 2px solid var(--bad); }
 .btn.danger:hover { background: var(--bad-soft); }

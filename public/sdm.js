@@ -229,8 +229,11 @@
       else surveyHtml.push('<p class="intro">滿意度：儲存討論結果後，病人才能填寫。</p>');
     }
     // 試用版：可刪除誤填的資料（正式版請由後台 /admin 刪除，會留下操作紀錄）
-    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><b>資料填錯了？</b><p class="intro" style="margin:4px 0 10px">例如別的病人誤填、或輸入了真實病人資料，可以刪除這一筆。刪除後無法復原。</p><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button><div id="delErr"></div></div>` : '';
-    return html + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('') + del;
+    // 不用瀏覽器的 confirm()：claude.ai 預覽頁會擋掉跳出視窗，改在頁面上確認
+    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><div class="del-row"><span>資料填錯了？例如別的病人誤填、或輸入了真實病人資料。</span><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button></div>
+      <div id="delConfirm" hidden><p class="del-warn">確定要刪除這位病人的<b>所有資料</b>（回答、討論紀錄、滿意度）嗎？<b>刪除後無法復原。</b></p>
+      <div class="del-row"><button type="button" class="btn danger solid" id="btnDeleteYes">確定刪除</button><button type="button" class="btn ghost" id="btnDeleteNo">取消</button></div></div><div id="delErr"></div></div>` : '';
+    return html.replace('回到病人清單</a></p>', '回到病人清單</a></p>' + del) + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('');
   };
 
   R.options = () => `<div class="opts">${cfg.options.map(o => `
@@ -522,14 +525,15 @@
     $('#btnPrev').style.visibility = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'hidden' : 'visible';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
     if (STAFF) drawSurveyQr();
-    $('#btnDelete')?.addEventListener('click', deleteRecord);
+    $('#btnDelete')?.addEventListener('click', () => { $('#delConfirm').hidden = false; $('#btnDelete').hidden = true; });
+    $('#btnDeleteNo')?.addEventListener('click', () => { $('#delConfirm').hidden = true; $('#btnDelete').hidden = false; });
+    $('#btnDeleteYes')?.addEventListener('click', deleteRecord);
     if (!STAFF && !SURVEY && state.receipt) watchDiscussed();
     window.scrollTo(0, 0);
   }
 
   async function deleteRecord() {
-    const b = state.answers[cfg.steps.find(x => x.type === 'form' && !x.audience)?.id] || {};
-    if (!confirm(`確定要刪除「${b.name || '未填姓名'}」（回條 ${patientRecord.receipt}）的所有資料嗎？\n\n刪除後無法復原。`)) return;
+    const yes = $('#btnDeleteYes'); yes.disabled = true; yes.textContent = '刪除中…';
     try {
       const r = await fetch(`/api/staff/responses/${staffId}`, { method: 'DELETE' });
       const j = await r.json();
@@ -537,7 +541,7 @@
       clear(); stopSpeak();
       app.innerHTML = `<div class="card receipt"><div style="font-size:3rem">🗑</div><p class="big">已刪除這筆資料。</p><a class="btn ghost" href="/staff" style="text-decoration:none;display:inline-block">回到病人清單</a></div>`;
       document.querySelector('.footer-nav').hidden = true;
-    } catch (e) { $('#delErr').innerHTML = `<p class="err">刪除失敗：${esc(e.message)}</p>`; }
+    } catch (e) { $('#delErr').innerHTML = `<p class="err">刪除失敗：${esc(e.message)}</p>`; yes.disabled = false; yes.textContent = '確定刪除'; }
   }
 
   // 醫護儲存後：產生滿意度 QR Code（試用版、預覽不顯示）
