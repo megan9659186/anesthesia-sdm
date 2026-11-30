@@ -111,6 +111,14 @@ db.exec(`
 for (const col of ['discussed_at TEXT', 'discussed_by TEXT', 'survey_at TEXT']) {
   try { db.exec(`ALTER TABLE responses ADD COLUMN ${col}`); } catch (e) { /* 已存在 */ }
 }
+// 「已查看」：第一位醫護人員打開病人資料的時間與帳號（病人填完後提醒醫護端用）
+for (const col of ['viewed_at TEXT', 'viewed_by TEXT']) {
+  try {
+    db.exec(`ALTER TABLE responses ADD COLUMN ${col}`);
+    // 剛加上欄位時，舊資料一律視為已查看，避免升級後整批跳出「新填完」提醒
+    if (col.startsWith('viewed_at')) db.exec('UPDATE responses SET viewed_at = COALESCE(discussed_at, created_at)');
+  } catch (e) { /* 已存在 */ }
+}
 
 // ---------- SDM 模組 ----------
 // 每個 modules/<id>/config.json 就是一個 SDM 主題；資料夾名稱開頭為 "_" 者不載入（範本用）
@@ -503,7 +511,7 @@ const server = http.createServer(async (req, res) => {
         const mod = url.searchParams.get('module');
         const days = Math.min(Number(url.searchParams.get('days')) || 14, 366);
         const since = new Date(Date.now() - days * 86400000).toISOString();
-        const rows = db.prepare('SELECT id, receipt, module_id, created_at, discussed_at, discussed_by, survey_at, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
+        const rows = db.prepare('SELECT id, receipt, module_id, created_at, viewed_at, viewed_by, discussed_at, discussed_by, survey_at, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
           .all(mod, since).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
         // 清單每 15 秒自動更新；只有第一次載入（或手動切換條件）才記錄，避免稽核紀錄被自動更新灌滿
         if (url.searchParams.get('auto') !== '1') logAdmin(req, '醫護查看清單', `${mod}，近 ${days} 天，${rows.length} 筆`);
@@ -515,6 +523,10 @@ const server = http.createServer(async (req, res) => {
         if (!row) return send(res, 404, { error: '找不到這筆資料' });
         if (req.method === 'GET') {
           logAdmin(req, '醫護開啟病人資料', row.receipt);
+          if (!row.viewed_at) {
+            row.viewed_at = new Date().toISOString(); row.viewed_by = staffUser(req);
+            db.prepare('UPDATE responses SET viewed_at=?, viewed_by=? WHERE id=? AND viewed_at IS NULL').run(row.viewed_at, row.viewed_by, row.id);
+          }
           const { user_agent, ...rest } = row;
           return send(res, 200, { ...rest, answers: JSON.parse(row.answers), public_url: PUBLIC_URL });
         }

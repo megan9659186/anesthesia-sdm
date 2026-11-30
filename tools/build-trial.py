@@ -80,6 +80,13 @@ async function __get(id) {
   if (db) { try { const s = await db.doc('responses/' + id).get(); if (s.exists) return JSON.parse(JSON.stringify(s.data())); } catch (e) {} }
   return null;
 }
+// 標記已查看：只更新原本存放的地方；共享資料庫沒有寫入權限時略過，不切換成本機模式
+async function __markViewed(doc) {
+  const all = __L.load();
+  if (all[doc.id]) { all[doc.id] = doc; __L.save(all); return; }
+  const db = await __dbP;
+  if (db) { try { await db.doc('responses/' + doc.id).set(doc); } catch (e) {} }
+}
 __dbP.then(db => {
   if (!db) return __setMode('local');
   const el = document.getElementById('trialMode');
@@ -102,7 +109,7 @@ window.fetch = async (url, opt = {}) => {
       const receipt = __receipt(), now = new Date();
       const started = body.startedAt ? new Date(body.startedAt) : null;
       await __put(id, { id, receipt, module_id: __CFG.id, module_version: __CFG.version || '', created_at: now.toISOString(),
-        duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', decision: null, discussed_at: null, discussed_by: null, survey_at: null, answers });
+        duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', viewed_at: null, viewed_by: null, decision: null, discussed_at: null, discussed_by: null, survey_at: null, answers });
       return __ok({ ok: true, receipt, id }, 201);
     }
     if (url.startsWith('/api/staff/list')) return __ok(await __all());
@@ -135,7 +142,11 @@ window.fetch = async (url, opt = {}) => {
     if (m) {
       const cur = await __get(m[1]);
       if (!cur) return __ok({ error: '找不到這筆資料' }, 404);
-      if ((opt.method || 'GET') === 'GET') return __ok(cur);
+      if ((opt.method || 'GET') === 'GET') {
+        // 第一次打開 → 標記「已查看」，病人清單的「新填完」提醒就會消失
+        if (cur.viewed_at === null) { cur.viewed_at = new Date().toISOString(); cur.viewed_by = '試用帳號'; await __markViewed(cur); }
+        return __ok(cur);
+      }
       const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
       for (const [k, v] of Object.entries(body.answers || {})) if (__STAFF_STEPS.has(k)) answers[k] = v;
       const dec = __CFG.steps.find(s => s.type === 'decision');

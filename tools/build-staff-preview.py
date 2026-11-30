@@ -37,16 +37,16 @@ def ans(age, screen, result, extra=None):
     d.update(extra or {})
     return d
 samples = [
-  { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(1), 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+  { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(0.2), 'viewed_at': None, 'viewed_by': None, 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
     'answers': ans({ 'name': '範例病人甲', 'idLast4': '6789', 'age': 72, 'sex': 'F', 'examDate': md(0) },
                    { 'age65': 'yes', 'chronic': 'yes', 'osa': 'yes', 'bmi': 'no', 'airway': 'no', 'ponv': 'unknown', 'anxious': 'yes', 'fast': 2, 'dizzy': 1, 'pain': 0, 'cost': 1 },
                    { 'suitable': True, 'option': 'remimazolam', 'risk': ['age65', 'chronic', 'osa', 'anxious'], 'prefer': ['fast', 'dizzy'], 'costConcern': False },
                    { 'questions': { 'question': '我媽媽有在吃抗凝血劑，檢查前需要停藥嗎？自費 1,800 元可以刷卡嗎？' } }) },
-  { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+  { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'viewed_at': iso(2.5), 'viewed_by': 'nurse01', 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
     'answers': ans({ 'name': '範例病人乙', 'idLast4': '1234', 'age': 45, 'sex': 'M', 'examDate': md(1) },
                    { 'age65': 'no', 'chronic': 'no', 'osa': 'no', 'bmi': 'no', 'airway': 'no', 'ponv': 'no', 'anxious': 'no', 'fast': -1, 'dizzy': 0, 'pain': -1, 'cost': -2 },
                    { 'suitable': False, 'option': 'traditional', 'risk': [], 'prefer': [], 'costConcern': True }) },
-  { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'discussed_at': iso(24), 'discussed_by': 'drwang', 'survey_at': iso(23.5), 'decision': 'remimazolam',
+  { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'viewed_at': iso(25), 'viewed_by': 'drwang', 'discussed_at': iso(24), 'discussed_by': 'drwang', 'survey_at': iso(23.5), 'decision': 'remimazolam',
     'answers': ans({ 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'M', 'examDate': md(-1) },
                    { 'age65': 'yes', 'chronic': 'yes', 'osa': 'no', 'bmi': 'no', 'airway': 'no', 'ponv': 'no', 'anxious': 'no', 'fast': 1, 'dizzy': -1, 'pain': 0, 'cost': 2 },
                    { 'suitable': True, 'option': 'remimazolam', 'risk': ['age65', 'chronic'], 'prefer': ['fast'], 'costConcern': False },
@@ -67,7 +67,7 @@ window.fetch = async (url, opt = {}) => {
   if (url.startsWith('/api/staff/list')) return __ok(__ROWS);
   if (url.startsWith('/api/survey/')) return (opt.method === 'POST') ? __ok({ ok: true }, 201) : __ok({ module_id: __CFG.id, receipt: '範例', done: false, discussed: true });
   const m = url.match(/^\\/api\\/staff\\/responses\\/(.+)$/);
-  if (m && (opt.method || 'GET') === 'GET') return __ok(JSON.parse(JSON.stringify(__ROWS.find(r => r.id === m[1]))));
+  if (m && (opt.method || 'GET') === 'GET') { const r = __ROWS.find(r => r.id === m[1]); if (r.viewed_at === null) { r.viewed_at = new Date().toISOString(); r.viewed_by = '預覽帳號'; } return __ok(JSON.parse(JSON.stringify(r))); }
   if (m) return __ok({ ok: true });
   return __ok({ error: 'preview' }, 404);
 };

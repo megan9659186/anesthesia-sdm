@@ -1,5 +1,7 @@
 /* 醫護討論：病人清單。點選病人進入 /staff/r/<id>，帶病人完成討論頁面並儲存共同決定。
-   每 15 秒自動更新：病人送出、病人填完滿意度，都會即時出現並跳出通知。 */
+   每 15 秒自動更新（視窗在背景也會更新）：病人送出、病人填完滿意度，都會即時出現並跳出通知。
+   提醒：病人填完、還沒有任何醫護人員打開過（viewed_at 為空）→ 頁面上方黃色提醒列、清單標「新填完・未查看」，
+   有開「提醒音」時另外發出提示音，視窗在背景時跳出系統通知。 */
 (() => {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -42,8 +44,10 @@
       document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       draw();
     });
+    setupAlert();
     await load();
-    setInterval(() => { if (!document.hidden) load(true).catch(() => {}); }, REFRESH_SEC * 1000);
+    // 背景也繼續更新，才能在醫護人員切到別的視窗時提醒
+    setInterval(() => load(true).catch(() => {}), REFRESH_SEC * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true).catch(() => {}); });
   }
 
@@ -53,10 +57,12 @@
     // 找出新送出的病人、新填的滿意度 → 跳通知
     const ids = new Set(rows.map(r => r.id)), sv = new Set(rows.filter(r => r.survey_at).map(r => r.id));
     if (known) {
+      const arrived = [];
       for (const r of rows) {
-        if (!known.has(r.id)) { fresh.add(r.id); const res = resultOf(r); toast(`🔔 新病人送出：${nameOf(r)}${res ? `（${res.suitable ? '適合新一代藥物，需要討論' : '傳統藥物即可'}）` : ''}`, res?.suitable ? 'warn' : 'info'); }
+        if (!known.has(r.id)) { fresh.add(r.id); arrived.push(r); const res = resultOf(r); toast(`🔔 ${nameOf(r)} 已填完資料${res ? `（${res.suitable ? '適合新一代藥物，需要討論' : '傳統藥物即可'}）` : ''}`, res?.suitable ? 'warn' : 'info', r.id); }
         else if (sv.has(r.id) && !knownSurvey.has(r.id)) { const sc = surveyScore(r); toast(`⭐ 收到滿意度回饋：${nameOf(r)}${sc ? `（平均 ${sc.avg.toFixed(1)} 分）` : ''}`, 'good'); }
       }
+      if (arrived.length) ring(arrived);
     }
     known = ids; knownSurvey = sv;
     $('#live').textContent = `● 自動更新中（每 ${REFRESH_SEC} 秒）　上次更新 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
@@ -76,15 +82,75 @@
     return v.length ? { avg: v.reduce((a, b) => a + b, 0) / v.length } : null;
   }
 
-  function toast(msg, tone = 'info') {
+  // 有病人 id 的通知做成連結，點了直接打開該病人；新病人通知停留較久（30 秒）
+  function toast(msg, tone = 'info', id = null) {
     let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
-    const el = document.createElement('div'); el.className = `toast ${tone}`; el.textContent = msg;
-    el.onclick = () => el.remove();
-    box.appendChild(el); setTimeout(() => el.remove(), 12000);
+    const el = document.createElement(id ? 'a' : 'div'); el.className = `toast ${tone}`; el.textContent = msg;
+    if (id) { el.href = `/staff/r/${encodeURIComponent(id)}`; el.insertAdjacentHTML('beforeend', '<span class="go">點這裡打開 →</span>'); }
+    else el.onclick = () => el.remove();
+    box.appendChild(el); setTimeout(() => el.remove(), id ? 30000 : 12000);
     try { navigator.vibrate?.(150); } catch (e) {}
   }
 
+  // ---------- 填完提醒 ----------
+  // 未查看：病人已送出、還沒有任何醫護人員打開，也還沒討論（舊資料沒有 viewed_at 欄位，視為已查看）
+  const isUnseen = r => r.viewed_at === null && !r.discussed_at;
+  const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+    return m < 1 ? '剛剛' : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`; };
+  let alertOn = store.get('sdm:staff:alert') === 'on', audio = null;
+  function setupAlert() {
+    const btn = $('#alertBtn'); if (!btn) return;
+    const paint = () => { btn.setAttribute('aria-pressed', String(alertOn)); btn.textContent = alertOn ? '🔔 提醒音：開' : '🔕 提醒音：關'; };
+    paint();
+    btn.onclick = () => {
+      alertOn = !alertOn; store.set('sdm:staff:alert', alertOn ? 'on' : 'off'); paint();
+      if (alertOn) {
+        beep();  // 按下時試播一次，同時解除瀏覽器的自動播放限制
+        try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {}
+        toast('已開啟提醒：病人填完時會發出提示音；視窗在背景時也會跳出系統通知（需允許瀏覽器通知）', 'good');
+      }
+    };
+    // 瀏覽器要求使用者先點過畫面才能播放聲音：第一次點擊時先準備好
+    document.addEventListener('pointerdown', () => { if (alertOn) audioCtx(); }, { once: true });
+  }
+  function audioCtx() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; }
+    return audio;
+  }
+  function beep() {
+    const ctx = audioCtx(); if (!ctx) return;
+    [[880, 0], [1320, 0.18]].forEach(([f, t]) => {   // 「叮咚」兩聲
+      const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t;
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.45);
+      o.start(at); o.stop(at + 0.5);
+    });
+  }
+  function ring(arrived) {
+    if (!alertOn) return;
+    beep();
+    if (!document.hidden) return;
+    try {
+      if (!window.Notification || Notification.permission !== 'granted') return;
+      const names = arrived.map(nameOf).join('、');
+      const n = new Notification(`🔔 ${arrived.length} 位病人已填完資料`, { body: `${names}\n點選打開醫護討論頁`, tag: 'sdm-new', renotify: true });
+      n.onclick = () => { window.focus(); n.close(); if (arrived.length === 1) { const a = document.createElement('a'); a.href = `/staff/r/${encodeURIComponent(arrived[0].id)}`; document.body.appendChild(a); a.click(); a.remove(); } };
+    } catch (e) {}
+  }
+  // 頁面上方提醒列：列出所有「已填完、還沒有人查看」的病人（不受分頁、搜尋篩選影響）
+  function drawAlert() {
+    const box = $('#alert'); if (!box) return;
+    const list = rows.filter(isUnseen).sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+    box.hidden = !list.length;
+    if (!list.length) return;
+    box.innerHTML = `<div class="ttl">🔔 ${list.length} 位病人已填完資料，還沒有醫護人員查看</div><div class="who-list">${list.map(r => {
+      const res = resultOf(r);
+      return `<a href="/staff/r/${encodeURIComponent(r.id)}">${esc(nameOf(r))} <small>${esc(ago(r.created_at))}</small>${res?.suitable ? '<span class="s">・需要討論</span>' : ''}</a>`;
+    }).join('')}</div>`;
+  }
+
   function draw() {
+    drawAlert();
     const basic = basicStep();
     const chk = cfg.steps.find(s => s.type === 'checklist');
     if (filter === 'survey') return drawSurvey();
@@ -104,7 +170,8 @@
     const todo = rows.filter(r => !r.discussed_at).length;
     const suit = rows.filter(r => !r.discussed_at && resultOf(r)?.suitable).length;
     $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆${cfg.steps.some(x => x.type === 'result' && !x.audience) ? `（其中適合新一代藥物 ${suit} 筆）` : ''}`;
-    document.title = `${todo ? `(${todo}) ` : ''}SDM 醫護討論`;
+    const unseen = rows.filter(isUnseen).length;
+    document.title = `${unseen ? `🔔${unseen} 新填完・` : ''}${todo ? `(${todo}) ` : ''}SDM 醫護討論`;
     const nos = rows.filter(r => r.discussed_at && !r.survey_at).length;
     const nb = document.querySelector('button[data-f=nosurvey]'); if (nb) { nb.hidden = !hasSurvey; nb.textContent = `滿意度未填${nos ? `（${nos}）` : ''}`; }
     if (filter === 'nosurvey') $('#cnt').textContent = `已討論、還沒填滿意度 ${nos} 筆：點進去會出現 QR Code，可請病人補填`;
@@ -117,11 +184,12 @@
       const exam = b.examDate ? `檢查 ${examText(r)}${b.examTime ? ' ' + labelOf(field('examTime')?.options, b.examTime) : ''}` : '';
       const res = resultOf(r), sc = surveyScore(r);
       const resOpt = res ? cfg.options.find(o => o.id === res.option) : null;
-      return `<a class="row${fresh.has(r.id) ? ' fresh' : ''}${r.discussed_at ? ' discussed' : ''}" href="/staff/r/${encodeURIComponent(r.id)}" title="${r.discussed_at ? '已討論，點選可查看內容' : '點選開始討論'}">
+      const unseen = isUnseen(r);
+      return `<a class="row${fresh.has(r.id) && !unseen ? ' fresh' : ''}${unseen ? ' unseen' : ''}${r.discussed_at ? ' discussed' : ''}" href="/staff/r/${encodeURIComponent(r.id)}" title="${r.discussed_at ? '已討論，點選可查看內容' : '點選開始討論'}">
         <div class="who"><span class="nm">${esc(b.name || '（未填姓名）')}</span>　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
-        <span class="chips">${fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
+        <span class="chips">${unseen ? '<span class="chip unseen">🆕 新填完・未查看</span>' : fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
         ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 適合' : '👍 建議'}${esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
-        <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}
+        <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}${r.viewed_at && r.viewed_by && !r.discussed_at ? `<span>已查看：${esc(r.viewed_by)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>
       </a>`;
