@@ -132,6 +132,12 @@
       }
       else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
       else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
+      // 數字欄位可設 unknownLabel：多一個「不知道」按鈕，按下後存成 "unknown"
+      if (f.type === 'number' && f.unknownLabel) {
+        const unk = v === 'unknown';
+        input = input.replace(`value="unknown"`, 'value=""').replace(' autocomplete="off">', ` autocomplete="off"${unk ? ' disabled' : ''}>`)
+          + `<div class="unk-btn"><label class="choice"><input type="checkbox" name="${esc(f.id)}" data-unk="1"${unk ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.unknownLabel)}</span></label></div>`;
+      }
       const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'consent'].includes(f.type);
       return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
     }).join('')}</div>`;
@@ -161,6 +167,10 @@
         }
         else if (f.type === 'checkbox') a[f.id] = [...app.querySelectorAll(`input[name="${f.id}"]:checked`)].map(x => x.value);
         else if (f.type === 'scale') a[f.id] = Number(el.value);
+        else if (f.type === 'number' && el.dataset.unk) {
+          const box = app.querySelector(`input[type="number"][name="${f.id}"]`);
+          a[f.id] = el.checked ? 'unknown' : undefined; box.disabled = el.checked; if (el.checked) box.value = '';
+        }
         else if (f.type === 'number') a[f.id] = el.value === '' ? undefined : Number(el.value);
         else a[f.id] = el.value.trim();
         el.closest('.field').classList.remove('invalid');
@@ -211,7 +221,7 @@
       }
       if (s.type === 'form') {
         const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
-        const val = f => { const v = a[f.id]; if (f.type === 'ymd') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
+        const val = f => { const v = a[f.id]; if (v === 'unknown' && f.unknownLabel) return f.unknownLabel; if (f.type === 'ymd') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
         const ask = filled.filter(f => f.type === 'textarea');
         if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
         const rest = filled.filter(f => f.type !== 'textarea');
@@ -332,9 +342,14 @@
   // ---------- 一次一題（guide）----------
   // 題目可設 auto：例如 { "field": "basic.age", "gte": 65 }，已填年齡就自動回答、不再問
   const getPath = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
-  const autoKnown = q => q.auto && typeof getPath(state.answers, q.auto.field) === 'number';
+  // auto 也可以是 { "bmi": ["basic.height", "basic.weight"], "gte": 30 }：依身高（公分）、體重（公斤）算 BMI；填「不知道」→ 回答 unknown
+  const autoVal = (answers, au) => {
+    if (au.bmi) { const [h, w] = au.bmi.map(k => getPath(answers, k)); if (h === 'unknown' || w === 'unknown') return 'unknown'; return typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
+    const v = getPath(answers, au.field); return typeof v === 'number' ? v : undefined;
+  };
+  const autoKnown = q => q.auto && autoVal(state.answers, q.auto) !== undefined;
   function autoFill(s) {
-    for (const q of s.questions) if (autoKnown(q)) ans(s.id)[q.id] = getPath(state.answers, q.auto.field) >= q.auto.gte ? 'yes' : 'no';
+    for (const q of s.questions) if (autoKnown(q)) { const v = autoVal(state.answers, q.auto); ans(s.id)[q.id] = v === 'unknown' ? 'unknown' : v >= q.auto.gte ? 'yes' : 'no'; }
   }
   // onlyIf：{ "none": ["age65", ...] } → 這些題目都沒有回答「是」時才問（例如沒有任何適應症時，才問想不想了解）
   // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
@@ -483,7 +498,7 @@
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
       const hot = q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
-      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? '<small>（依年齡）</small>' : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
+      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}）</small>` : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
     return rows.length ? `<div class="card"><h3 class="group-title">${md(title || g.title)}</h3>${rows.join('')}</div>` : '';
   }
@@ -557,6 +572,7 @@
     if (s.type === 'form') s.fields.forEach(f => {
       if (f.type === 'consent') { if (f.required && a[f.id] !== true) missing.push(f.id); return; }
       if (f.required && empty(a[f.id])) missing.push(f.id);
+      else if (f.type === 'number' && typeof a[f.id] === 'number' && ((f.min != null && a[f.id] < f.min) || (f.max != null && a[f.id] > f.max))) { missing.push(f.id); badFormat.push(`「${plain(f.label)}」請填 ${f.min ?? ''}～${f.max ?? ''} 之間的數字`); }
       else if (f.pattern && !empty(a[f.id]) && !new RegExp(f.pattern).test(String(a[f.id]))) { missing.push(f.id); badFormat.push(f.patternMsg || `「${f.label}」格式不正確`); }
     });
     if (s.type === 'quiz') s.questions.forEach(q => { if (!a[q.id]) missing.push(q.id); });

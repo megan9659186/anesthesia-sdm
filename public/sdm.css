@@ -351,3 +351,6 @@ details.more .more-body { padding: 0 18px 16px; }
 .gs-cap { margin-top: 6px; font-size: 1.15rem; font-weight: 800; color: #0B3D6B; background: var(--brand-soft); border-radius: 12px; padding: 8px 12px; }
 .gs-cap.muted { color: var(--muted); font-weight: 400; background: var(--bg); }
 .slv { color: var(--muted); font-weight: 400; margin-left: 4px; }
+/* 數字欄位的「不知道」按鈕（例如不知道體重） */
+.unk-btn { margin-top: 8px; }
+input:disabled { background: var(--bg); color: var(--muted); }

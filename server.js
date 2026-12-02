@@ -226,7 +226,11 @@ function computeResults(cfg, answers) {
   for (const rs of (cfg.steps || []).filter(s => s.type === 'result' && !s.audience)) {
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) continue;
     const a = (answers[g.id] ??= {});
-    for (const q of g.questions) if (q.auto) { const v = getPathOf(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
+    for (const q of g.questions) if (q.auto) {  // auto：年齡等數字欄位，或 { bmi: [身高, 體重] } 算 BMI；填「不知道」→ unknown
+      let v; if (q.auto.bmi) { const [h, w] = q.auto.bmi.map(k => getPathOf(answers, k)); v = h === 'unknown' || w === 'unknown' ? 'unknown' : typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
+      else { v = getPathOf(answers, q.auto.field); if (typeof v !== 'number') v = undefined; }
+      if (v !== undefined) a[q.id] = v === 'unknown' ? 'unknown' : v >= q.auto.gte ? 'yes' : 'no';
+    }
     const ev = screenEval(g, rs, a);
     for (const q of g.questions) if (!ev.asked(q)) delete a[q.id];  // 沒問到的題目不算，也清掉
     const risk = ev.risk.map(q => q.id), prefer = ev.prefer.map(q => q.id), exclude = ev.exclude.map(q => q.id), excluded = exclude.length > 0;
