@@ -262,6 +262,22 @@
       ]
     },
     {
+      "id": "questions",
+      "type": "form",
+      "nav": "想問的問題",
+      "speak": "如果有想問醫護人員的問題，可以寫在這裡。沒有的話，直接按「下一步」。",
+      "title": "有想問醫護人員的問題嗎？",
+      "intro": "沒有的話，直接按「下一步」。",
+      "fields": [
+        {
+          "id": "question",
+          "label": "想問的問題（可以不填）",
+          "type": "textarea",
+          "placeholder": "例如：我平常吃的藥需要停嗎？"
+        }
+      ]
+    },
+    {
       "id": "result",
       "type": "result",
       "nav": "結果",
@@ -288,13 +304,6 @@
         "speak": "依照您的回答，傳統鎮靜藥物對您是安全、合適的選擇，而且已包含在自費麻醉費用內，不用另外付錢。送出後，麻醉醫師會再和您確認。請按「下一步」。"
       },
       "reasonsTitle": "因為您提到：",
-      "more": [
-        "options",
-        "compare",
-        "knowledge",
-        "process"
-      ],
-      "moreTitle": "想多了解（可以不看）",
       "excluded": {
         "option": "traditional",
         "color": "#55667A",
@@ -304,22 +313,6 @@
         "next": "送出後，麻醉醫師會和您討論。",
         "speak": "您提到有肝臟或腎臟方面的疾病。麻醉醫師會依照您的身體狀況，幫您選擇合適的藥物。送出後，麻醉醫師會和您討論。請按「下一步」。"
       }
-    },
-    {
-      "id": "questions",
-      "type": "form",
-      "nav": "想問的問題",
-      "speak": "如果有想問醫護人員的問題，可以寫在這裡。沒有的話，直接按「下一步」。",
-      "title": "有想問醫護人員的問題嗎？",
-      "intro": "沒有的話，直接按「下一步」。",
-      "fields": [
-        {
-          "id": "question",
-          "label": "想問的問題（可以不填）",
-          "type": "textarea",
-          "placeholder": "例如：我平常吃的藥需要停嗎？"
-        }
-      ]
     },
     {
       "id": "summary",
