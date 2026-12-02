@@ -337,7 +337,28 @@
     for (const q of s.questions) if (autoKnown(q)) ans(s.id)[q.id] = getPath(state.answers, q.auto.field) >= q.auto.gte ? 'yes' : 'no';
   }
   // onlyIf：{ "none": ["age65", ...] } → 這些題目都沒有回答「是」時才問（例如沒有任何適應症時，才問想不想了解）
-  const asked = (s, q) => !q.onlyIf?.none || !q.onlyIf.none.some(id => ans(s.id)[id] === 'yes');
+  // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
+  // risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
+  // exclude：true 表示回答「是」就排除；也可以是值的陣列，例如 ["ercp"]、["no"]
+  // onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問
+  function screenEval(g, rs, a) {
+    const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
+    const exVals = q => q.exclude === true ? ['yes'] : Array.isArray(q.exclude) ? q.exclude : [];
+    const base = g.questions.filter(q => !q.onlyIf);
+    const scoreOf = qs => qs.filter(q => q.risk && yes(q)).reduce((n, q) => n + (q.weight ?? 1), 0);
+    const need = rs?.riskAtLeast ?? 1;
+    const baseMet = scoreOf(base) >= need, baseEx = base.some(q => exVals(q).includes(a[q.id]));
+    const asked = q => { const o = q.onlyIf; if (!o) return true;
+      if (o.none && o.none.some(id => a[id] === 'yes')) return false;
+      if (o.notMet && baseMet) return false;
+      if (o.notExcluded && baseEx) return false;
+      return true; };
+    const live = g.questions.filter(asked);
+    const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
+    return { asked, live, risk, prefer, exclude, score: scoreOf(live), need, exVals };
+  }
+  const resultOf = g => cfg.steps.find(x => x.type === 'result' && !x.audience && x.from === g.id);
+  const asked = (s, q) => screenEval(s, resultOf(s), ans(s.id)).asked(q);
   const visibleQs = s => s.questions.filter(q => !autoKnown(q) && asked(s, q));
   const gpos = s => Math.min(Math.max((state.gq ??= {})[s.id] || 0, 0), Math.max(visibleQs(s).length - 1, 0));
   const setGpos = (s, i) => { (state.gq ??= {})[s.id] = i; };
@@ -418,20 +439,18 @@
   }
 
   // ---------- 結果（result）：依 guide 的回答判斷 ----------
-  // 規則：身體狀況（risk）符合 riskAtLeast 項以上；或在意的事（prefer）符合 preferAtLeast 項以上、且沒有 preferUnless 的回答 → suitable
+  // 規則：沒有排除條件（exclude），且身體狀況（risk）分數達 riskAtLeast；或在意的事（prefer）符合 preferAtLeast 項以上、且沒有 preferUnless 的回答 → suitable
   function computeResult(rs) {
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) return null;
     autoFill(g);
-    // 拉條：+1、+2（同意右邊）視同「是」
-    const a = ans(g.id), yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);
-    const live = g.questions.filter(q => asked(g, q));  // 沒問到的題目（onlyIf 不成立）不算
-    const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => q.exclude && a[q.id] === 'yes');
+    const a = ans(g.id);
+    const { risk, prefer, exclude, score } = screenEval(g, rs, a);  // 沒問到的題目（onlyIf 不成立）不算
     // preferUnless：{ "cost": "no" } 或拉條 { "cost": { "lte": -1 } }
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const blocked = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
-    // exclude：回答「是」就不列為適合（例如肝腎疾病），改由醫師評估
+    // exclude：有排除條件就不列為適合，改由醫師評估
     const excluded = exclude.length > 0;
-    const suitable = !excluded && (risk.length >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1)));
+    const suitable = !excluded && (score >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1)));
     return { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern: blocked };
   }
   const resultBox = (rs, r) => r.suitable ? rs.suitable : r.excluded && rs.excluded ? rs.excluded : rs.other;
@@ -462,7 +481,7 @@
         return `<div class="sum-row${q.prefer && v >= 1 ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}</div><div class="v">${txt}<small class="slv">（${v > 0 ? '+' : ''}${v}）</small></div></div>`;
       }
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
-      const hot = q.risk || q.prefer || q.exclude ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
+      const hot = q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
       return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? '<small>（依年齡）</small>' : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
@@ -708,7 +727,7 @@
     if (STAFF) {
       state.answers = patientRecord.answers;
       const done = (c.steps.find(x => x.type === 'summary') || {});
-      steps = [{ id: '_patient', type: 'patientInfo', nav: '病人資料', title: '病人填寫的內容', intro: '請先看過病人端的結果、回答和想問的問題，再帶病人進行下面的討論。' },
+      steps = [{ id: '_patient', type: 'patientInfo', nav: '病人資料', title: '病人填寫的內容', intro: '請先看過病人端的結果和回答，再帶病人進行下面的討論。' },
         ...c.steps.filter(x => x.audience === 'staff'),
         { ...done, id: '_done', title: '確認並儲存討論結果', intro: '請確認共同決定與討論內容，按「儲存討論結果」完成這次醫病共享決策。' }];
     } else if (SURVEY) {

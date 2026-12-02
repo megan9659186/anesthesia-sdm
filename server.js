@@ -202,20 +202,37 @@ const surveyStepIds = cfg => stepIdsOf(cfg, 'survey');
 // ---------- 病人端結果（result 頁）：伺服器重算一次再存，避免前端被竄改 ----------
 // 與 public/sdm.js 的 computeResult 規則相同
 const getPathOf = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
+// 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
+// risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
+// exclude：true 表示回答「是」就排除；也可以是值的陣列，例如 ["ercp"]、["no"]
+// onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問
+function screenEval(g, rs, a) {
+  const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
+  const exVals = q => q.exclude === true ? ['yes'] : Array.isArray(q.exclude) ? q.exclude : [];
+  const base = g.questions.filter(q => !q.onlyIf);
+  const scoreOf = qs => qs.filter(q => q.risk && yes(q)).reduce((n, q) => n + (q.weight ?? 1), 0);
+  const need = rs?.riskAtLeast ?? 1;
+  const baseMet = scoreOf(base) >= need, baseEx = base.some(q => exVals(q).includes(a[q.id]));
+  const asked = q => { const o = q.onlyIf; if (!o) return true;
+    if (o.none && o.none.some(id => a[id] === 'yes')) return false;
+    if (o.notMet && baseMet) return false;
+    if (o.notExcluded && baseEx) return false;
+    return true; };
+  const live = g.questions.filter(asked);
+  const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
+  return { asked, live, risk, prefer, exclude, score: scoreOf(live), need, exVals };
+}
 function computeResults(cfg, answers) {
   for (const rs of (cfg.steps || []).filter(s => s.type === 'result' && !s.audience)) {
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) continue;
     const a = (answers[g.id] ??= {});
     for (const q of g.questions) if (q.auto) { const v = getPathOf(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
-    const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
-    // onlyIf：{ none: [...] } 這些題都沒回答「是」才會問；沒問到的題目不算，也清掉
-    const live = g.questions.filter(q => !q.onlyIf?.none || !q.onlyIf.none.some(id => a[id] === 'yes'));
-    for (const q of g.questions) if (!live.includes(q)) delete a[q.id];
-    const risk = live.filter(q => q.risk && yes(q)).map(q => q.id), prefer = live.filter(q => q.prefer && yes(q)).map(q => q.id);
-    const exclude = live.filter(q => q.exclude && a[q.id] === 'yes').map(q => q.id), excluded = exclude.length > 0;
+    const ev = screenEval(g, rs, a);
+    for (const q of g.questions) if (!ev.asked(q)) delete a[q.id];  // 沒問到的題目不算，也清掉
+    const risk = ev.risk.map(q => q.id), prefer = ev.prefer.map(q => q.id), exclude = ev.exclude.map(q => q.id), excluded = exclude.length > 0;
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
-    const suitable = !excluded && (risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1)));
+    const suitable = !excluded && (ev.score >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1)));
     answers[rs.id] = { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern };
   }
   return answers;

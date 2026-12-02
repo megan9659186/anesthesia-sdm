@@ -59,7 +59,7 @@
     if (known) {
       const arrived = [];
       for (const r of rows) {
-        if (!known.has(r.id)) { fresh.add(r.id); arrived.push(r); const res = resultOf(r); toast(`🔔 ${nameOf(r)} 已填完資料${res ? `（${res.suitable ? '可考慮新一代藥物，需要討論' : res.excluded ? '有肝腎疾病，請醫師評估' : '傳統藥物即可'}）` : ''}`, res?.suitable ? 'warn' : 'info', r.id); }
+        if (!known.has(r.id)) { fresh.add(r.id); arrived.push(r); const res = resultOf(r); toast(`🔔 ${nameOf(r)} 已填完資料${res ? `（${res.suitable ? '可考慮新一代藥物，需要討論' : res.excluded ? '有排除條件，請醫師評估' : '傳統藥物即可'}）` : ''}`, res?.suitable ? 'warn' : 'info', r.id); }
         else if (sv.has(r.id) && !knownSurvey.has(r.id)) { const sc = surveyScore(r); toast(`⭐ 收到滿意度回饋：${nameOf(r)}${sc ? `（平均 ${sc.avg.toFixed(1)} 分）` : ''}`, 'good'); }
       }
       if (arrived.length) ring(arrived);
@@ -188,7 +188,7 @@
       return `<a class="row${fresh.has(r.id) && !unseen ? ' fresh' : ''}${unseen ? ' unseen' : ''}${r.discussed_at ? ' discussed' : ''}" href="/staff/r/${encodeURIComponent(r.id)}" title="${r.discussed_at ? '已討論，點選可查看內容' : '點選開始討論'}">
         <div class="who"><span class="nm">${esc(b.name || '（未填姓名）')}</span>　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
         <span class="chips">${unseen ? '<span class="chip unseen">🆕 新填完・未查看</span>' : fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
-        ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 可考慮' : res.excluded ? '🩺 肝腎疾病・醫師評估' : '👍 建議'}${res.excluded && !res.suitable ? '' : esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
+        ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 可考慮' : res.excluded ? '🩺 有排除條件・醫師評估' : '👍 建議'}${res.excluded && !res.suitable ? '' : esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
         <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}${r.viewed_at && r.viewed_by && !r.discussed_at ? `<span>已查看：${esc(r.viewed_by)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>
