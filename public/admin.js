@@ -88,7 +88,7 @@
       const tag = s.audience === 'staff' ? `（已討論 ${n} 人）` : s.audience === 'survey' ? `（已填 ${n} 人）` : '';
       if (s.type === 'result') {
         const nm = id => strip(cfg.options.find(o => o.id === id)?.name || id);
-        out.push(panel('病人端結果', barRows([[`適合：${nm(s.suitable.option)}`, rs.filter(r => A(r, s).suitable === true).length], [`建議：${nm(s.other.option)}`, rs.filter(r => A(r, s).suitable === false).length]], n)));
+        out.push(panel('病人端結果', barRows([[`可考慮：${nm(s.suitable.option)}`, rs.filter(r => A(r, s).suitable === true).length], [`建議：${nm(s.other.option)}`, rs.filter(r => A(r, s).suitable === false && !A(r, s).excluded).length], ...(s.excluded ? [['有排除條件（醫師評估）', rs.filter(r => A(r, s).excluded).length]] : [])], n)));
       }
       if (s.type === 'guide') {
         const numeric = q => (q.choices || s.choices || []).every(c => typeof c.value === 'number');

@@ -208,11 +208,15 @@ function computeResults(cfg, answers) {
     const a = (answers[g.id] ??= {});
     for (const q of g.questions) if (q.auto) { const v = getPathOf(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
     const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
-    const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
+    // onlyIf：{ none: [...] } 這些題都沒回答「是」才會問；沒問到的題目不算，也清掉
+    const live = g.questions.filter(q => !q.onlyIf?.none || !q.onlyIf.none.some(id => a[id] === 'yes'));
+    for (const q of g.questions) if (!live.includes(q)) delete a[q.id];
+    const risk = live.filter(q => q.risk && yes(q)).map(q => q.id), prefer = live.filter(q => q.prefer && yes(q)).map(q => q.id);
+    const exclude = live.filter(q => q.exclude && a[q.id] === 'yes').map(q => q.id), excluded = exclude.length > 0;
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
-    const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
-    answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
+    const suitable = !excluded && (risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1)));
+    answers[rs.id] = { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern };
   }
   return answers;
 }
@@ -251,6 +255,7 @@ function csvColumns(cfg, { noSensitive = false } = {}) {
       cols.push({ label: '[結果] 適合新選項', get: a => A(a).suitable == null ? '' : (A(a).suitable ? 1 : 0) });
       cols.push({ label: '[結果] 建議', get: a => (cfg.options || []).find(o => o.id === A(a).option)?.name ?? '' });
       cols.push({ label: '[結果] 符合身體狀況項數', get: a => (A(a).risk || []).length });
+      cols.push({ label: '[結果] 有排除條件', get: a => A(a).suitable == null ? '' : (A(a).excluded ? 1 : 0) });
     }
     if (step.type === 'preference') for (const it of step.items)
       cols.push({ label: `[在意] ${it.text}`, get: a => labelOf(step.scale, A(a)[it.id]) });

@@ -58,7 +58,7 @@
       text = q.type === 'slider'
         ? `${q.text}。左邊：${q.left.text}。右邊：${q.right.text}。比較同意哪一邊，就點那一邊的數字；越靠邊，代表越同意。`
         : `${q.text}。${q.hint || ''}請點選：${(q.choices || s.choices).map(c => c.label).join('、')}。`;
-    } else if (s.type === 'result') { const r = computeResult(s); text = (r.suitable ? s.suitable : s.other).speak || ''; }
+    } else if (s.type === 'result') { const r = computeResult(s); text = resultBox(s, r).speak || ''; }
     else text = (state.receipt && s.speakAfterSubmit) || s.speak || `${s.title}。${s.intro || ''}`;
     text = plain(text);
     const u = new SpeechSynthesisUtterance(text);
@@ -336,7 +336,9 @@
   function autoFill(s) {
     for (const q of s.questions) if (autoKnown(q)) ans(s.id)[q.id] = getPath(state.answers, q.auto.field) >= q.auto.gte ? 'yes' : 'no';
   }
-  const visibleQs = s => s.questions.filter(q => !autoKnown(q));
+  // onlyIf：{ "none": ["age65", ...] } → 這些題目都沒有回答「是」時才問（例如沒有任何適應症時，才問想不想了解）
+  const asked = (s, q) => !q.onlyIf?.none || !q.onlyIf.none.some(id => ans(s.id)[id] === 'yes');
+  const visibleQs = s => s.questions.filter(q => !autoKnown(q) && asked(s, q));
   const gpos = s => Math.min(Math.max((state.gq ??= {})[s.id] || 0, 0), Math.max(visibleQs(s).length - 1, 0));
   const setGpos = (s, i) => { (state.gq ??= {})[s.id] = i; };
   let advTok = 0;  // 點選後自動跳題的計時；按上一步／下一步時作廢
@@ -422,21 +424,25 @@
     autoFill(g);
     // 拉條：+1、+2（同意右邊）視同「是」
     const a = ans(g.id), yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);
-    const risk = g.questions.filter(q => q.risk && yes(q)), prefer = g.questions.filter(q => q.prefer && yes(q));
+    const live = g.questions.filter(q => asked(g, q));  // 沒問到的題目（onlyIf 不成立）不算
+    const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => q.exclude && a[q.id] === 'yes');
     // preferUnless：{ "cost": "no" } 或拉條 { "cost": { "lte": -1 } }
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const blocked = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
-    const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1));
-    return { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern: blocked };
+    // exclude：回答「是」就不列為適合（例如肝腎疾病），改由醫師評估
+    const excluded = exclude.length > 0;
+    const suitable = !excluded && (risk.length >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1)));
+    return { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern: blocked };
   }
+  const resultBox = (rs, r) => r.suitable ? rs.suitable : r.excluded && rs.excluded ? rs.excluded : rs.other;
   function resultCard(rs, { staff = false } = {}) {
     const r = computeResult(rs); if (!r) return '';
-    const box = r.suitable ? rs.suitable : rs.other;
-    const color = cfg.options.find(o => o.id === box.option)?.color || '';
-    const reasons = r.suitable ? [...r.risk, ...r.prefer] : [];
+    const box = resultBox(rs, r);
+    const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
+    const reasons = r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
     return `<div class="card res ${r.suitable ? 'yes' : 'no'}" style="--c:${esc(color)}">
       <div class="res-icon" aria-hidden="true">${esc(box.icon || '')}</div>
-      ${staff ? `<div class="res-staff">病人端結果${r.suitable ? '：適合，需要討論' : ''}</div>` : ''}
+      ${staff ? `<div class="res-staff">病人端結果${r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : ''}</div>` : ''}
       <div class="res-title">${md(box.title)}</div>${box.subtitle ? `<div class="res-sub">${md(box.subtitle)}</div>` : ''}
       ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(q.short || q.text)}</span>`).join('')}</div>` : ''}
       ${staff ? '' : `<p>${md(box.text || '')}</p>`}
@@ -456,7 +462,7 @@
         return `<div class="sum-row${q.prefer && v >= 1 ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}</div><div class="v">${txt}<small class="slv">（${v > 0 ? '+' : ''}${v}）</small></div></div>`;
       }
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
-      const hot = q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
+      const hot = q.risk || q.prefer || q.exclude ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
       return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? '<small>（依年齡）</small>' : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
@@ -513,7 +519,7 @@
       if (s.type === 'checklist') { const { n, r } = checklistResult(s); rows.push([s.nav || s.title, `勾選 ${n} 項${r ? `（${r.title}）` : ''}`]); }
       if (s.type === 'quiz') { const a = ans(s.id); rows.push([s.nav || s.title, `答對 ${s.questions.filter(q => a[q.id] === q.answer).length} / ${s.questions.length} 題`]); }
       if (s.type === 'decision') rows.push([STAFF ? '共同決定' : '我的選擇', ans(s.id).choice ? optName(ans(s.id).choice, s) : '（尚未選擇）']);
-      if (s.type === 'result') { const r = computeResult(s); if (r) rows.push(['建議結果', (r.suitable ? s.suitable : s.other).title]); }
+      if (s.type === 'result') { const r = computeResult(s); if (r) rows.push(['建議結果', resultBox(s, r).title]); }
       if (s.type === 'form' && !STAFF) { const f = s.fields.find(x => x.mask === 'name'); if (f && ans(s.id)[f.id]) rows.push([f.label, ans(s.id)[f.id]]); }
     }
     return rows.map(([k, v]) => `<div class="sum-row"><div class="k">${md(k)}</div><div class="v">${md(v)}</div></div>`).join('');

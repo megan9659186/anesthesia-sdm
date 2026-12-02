@@ -37,11 +37,14 @@ function __results(answers) {
     const a = (answers[g.id] = answers[g.id] || {});
     for (const q of g.questions) if (q.auto) { const v = gp(answers, q.auto.field); if (typeof v === 'number') a[q.id] = v >= q.auto.gte ? 'yes' : 'no'; }
     const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);
-    const risk = g.questions.filter(q => q.risk && yes(q)).map(q => q.id), prefer = g.questions.filter(q => q.prefer && yes(q)).map(q => q.id);
+    const live = g.questions.filter(q => !(q.onlyIf && q.onlyIf.none) || !q.onlyIf.none.some(id => a[id] === 'yes'));
+    for (const q of g.questions) if (!live.includes(q)) delete a[q.id];
+    const risk = live.filter(q => q.risk && yes(q)).map(q => q.id), prefer = live.filter(q => q.prefer && yes(q)).map(q => q.id);
+    const exclude = live.filter(q => q.exclude && a[q.id] === 'yes').map(q => q.id), excluded = exclude.length > 0;
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
-    const suitable = risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1));
-    answers[rs.id] = { suitable, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, costConcern };
+    const suitable = !excluded && (risk.length >= (rs.riskAtLeast ?? 1) || (!costConcern && prefer.length >= (rs.preferAtLeast ?? 1)));
+    answers[rs.id] = { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern };
   }
 }
 // 資料存放：登入且有權限 → claude.ai 共享資料庫（多人共用）；沒有帳號或沒有寫入權限 → 這台裝置的瀏覽器（單機示範）
