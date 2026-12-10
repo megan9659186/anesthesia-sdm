@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>醫病共享決策</title>
+  <style>/* SDM 平台共用樣式 — 以長者、家屬好讀為優先：大字、高對比、大按鈕 */
+:root {
+  --bg: #F3F7FB;
+  --surface: #FFFFFF;
+  --ink: #1B2733;
+  --muted: #55667A;
+  --line: #D6E0EA;
+  --brand: #1565A8;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E3F0FB;
+  --good: #1B7F4B;
+  --good-soft: #E3F5EA;
+  --bad: #B3261E;
+  --bad-soft: #FCE8E6;
+  --warn: #8A5A00;
+  --warn-soft: #FFF3D6;
+  --tip-soft: #EEF0FF;
+  --radius: 14px;
+  --header-bg: var(--surface);   /* 頁首底色，可由 config 的 headerColor 改成醫院色 */
+  --header-ink: var(--ink);
+  --fs: 24px;
+  font-size: var(--fs);
+  color-scheme: light;  /* 固定淺色：深色模式下表單元件文字才不會變白 */
+}
+html[data-fs="1"] { --fs: 27px; }
+html[data-fs="2"] { --fs: 31px; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-size: 1rem; /* 明確指定，避免被外層預設樣式（例如 14px）蓋掉 */
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  line-height: 1.8; -webkit-text-size-adjust: 100%;
+}
+button, input, textarea, select { font: inherit; color: var(--ink); }
+strong { color: #0B3D6B; }
+
+/* 頂部列 */
+/* 手機頂端（狀態列、App 按鈕）的安全區域塗成橫幅底色，捲動時內容不會從橫幅上方透出 */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  background: var(--header-bg); z-index: 11;
+}
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface);
+  border-bottom: 1px solid var(--line); box-shadow: 0 2px 8px rgba(20,50,80,.06);
+}
+.topbar-inner { max-width: 820px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+.brandbar { background: var(--header-bg); color: var(--header-ink); }
+.topbar .logo { height: 56px; width: auto; min-width: 0; flex: 0 1 auto; object-fit: contain; object-position: left center; }
+.topbar .tool-btn { flex: 0 0 auto; }
+.topbar .org { font-size: .85rem; color: inherit; line-height: 1.3; flex: 1; min-width: 0; }
+@font-face {  /* 頁首標題楷書：霞鶩文楷 TC 子集（OFL 1.1），由 tools/make-title-font.py 產生 */
+  font-family: "SDM Title Kai"; font-weight: 700; font-display: block;
+  src: url("data:font/woff2;base64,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") format("woff2");
+}
+.topbar .org b {
+  display: block; color: inherit; font-size: clamp(18px, 2.6vw, 26px); font-weight: 700; letter-spacing: .06em; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: clip;
+  font-family: "SDM Title Kai", "LXGW WenKai TC", "BiauKai", "標楷體", "DFKai-SB", serif;
+}
+/* 窄螢幕（手機）：楷書標題移到 logo 下方，獨立一行 */
+@media (max-width: 760px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 2px; }
+  .topbar .logo { flex: 1 1 0; min-width: 0; height: 50px; }  /* logo 可縮小，讓 logo 和兩個按鈕留在同一行 */
+  .topbar .org { order: 10; flex: 1 0 100%; }
+  .topbar .org b { font-size: clamp(20px, 6vw, 26px); }
+}
+@media (max-width: 520px) {
+  .topbar-inner { gap: 6px; }
+  .topbar .logo { height: 50px; margin-right: auto; }
+  .topbar .tool-btn { font-size: .8rem; padding: 6px 8px; }
+}
+.brandbar.dark .tool-btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.55); }
+.brandbar.dark .tool-btn[aria-pressed="true"] { background: #fff; color: var(--header-bg); border-color: #fff; }
+.tool-btn {
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 6px 12px; font-size: .9rem; cursor: pointer; white-space: nowrap; min-height: 40px;
+}
+.tool-btn[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.progress { height: 6px; background: var(--line); }
+.progress > i { display: block; height: 100%; background: var(--brand); transition: width .3s; }
+.stepnav { max-width: 820px; margin: 0 auto; padding: 4px 16px 8px; font-size: .9rem; color: var(--muted); }
+
+.draft-banner { background: var(--warn-soft); color: var(--warn); text-align: center; font-size: .9rem; padding: 4px 16px; }
+
+/* 主內容 */
+main { max-width: 820px; margin: 0 auto; padding: 16px 16px 120px; }
+.step-title { font-size: 1.4rem; line-height: 1.4; margin: 8px 0 12px; }
+.intro { color: var(--muted); margin: 0 0 16px; font-size: 1.05rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin: 0 0 14px; }
+p { margin: 0 0 12px; }
+ul.list { margin: 0; padding-left: 1.3em; }
+ul.list li { margin: 4px 0; }
+
+.callout { border-radius: var(--radius); padding: 14px 16px; margin: 0 0 14px; border-left: 6px solid; }
+.callout.info { background: var(--brand-soft); border-color: var(--brand); }
+.callout.warn { background: var(--warn-soft); border-color: #E0A100; }
+.callout.tip  { background: var(--tip-soft); border-color: #6C74D9; }
+.callout .ct { font-weight: 700; margin-bottom: 4px; }
+
+table.kv, table.grid { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; margin: 0 0 14px; }
+table.kv th, table.kv td, table.grid th, table.grid td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+table.kv th { background: var(--brand-soft); width: 6.5em; white-space: nowrap; }
+table.grid thead th { background: var(--brand); color: var(--brand-ink); text-align: center; }
+table.grid td:not(:first-child) { text-align: center; font-weight: 700; font-size: 1.1rem; }
+.refs { font-size: .9rem; color: var(--muted); }
+.refs ol { margin: 4px 0 0; padding-left: 1.4em; }
+
+.phase { display: flex; gap: 12px; }
+.phase .ph-icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: var(--brand-soft); display: grid; place-items: center; font-size: 1.4rem; }
+.phase h3 { margin: 6px 0 6px; font-size: 1.15rem; }
+.phase ul { margin: 0; padding-left: 1.2em; }
+.phase li { margin: 6px 0; }
+
+/* 表單 */
+.field { margin: 0 0 18px; }
+.field > label, .field > .flabel { display: block; font-weight: 700; margin-bottom: 6px; }
+.req { color: var(--bad); }
+.sens { font-size: .8rem; font-weight: 400; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
+input[type=text], input[type=tel], input[type=number], input[type=date], textarea {
+  width: 100%; padding: 12px 14px; border: 2px solid var(--line); border-radius: 10px; background: #fff; min-height: 52px;
+}
+input:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+textarea { min-height: 100px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 12px; padding: 10px 16px; background: #fff; min-height: 52px; user-select: none;
+}
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); color: #0B3D6B; font-weight: 700; }
+.choice:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--brand-soft); }
+.choice.block { display: flex; width: 100%; }
+.check-mark { flex: 0 0 26px; height: 26px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center; background: #fff; }
+.choice:has(input:checked) .check-mark { background: var(--brand); border-color: var(--brand); }
+.choice:has(input:checked) .check-mark::after { content: "✓"; color: #fff; font-weight: 700; font-size: .9rem; }
+
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scale .choice { justify-content: center; padding: 10px 0; font-size: 1.1rem; }
+.scale-labels { display: flex; justify-content: space-between; font-size: .9rem; color: var(--muted); margin-top: 4px; }
+
+.group-title { font-size: 1.1rem; color: var(--muted); margin: 6px 0 8px; }
+.result { border-radius: var(--radius); padding: 14px 16px; margin-top: 8px; }
+.result.high { background: var(--warn-soft); border: 2px solid #E0A100; }
+.result.low { background: var(--good-soft); border: 2px solid var(--good); }
+.result .rt { font-weight: 700; font-size: 1.1rem; }
+.counter { font-weight: 700; color: var(--brand); }
+
+/* 選項卡 */
+.opts { display: grid; gap: 14px; }
+@media (min-width: 720px) { .opts { grid-template-columns: 1fr 1fr; } }
+.opt { border-top: 8px solid var(--c, var(--brand)); }
+.opt h3 { margin: 0 0 4px; font-size: 1.15rem; color: var(--c); }
+.opt .tag { color: var(--muted); font-size: 1rem; margin-bottom: 10px; }
+.opt .pc-title { font-weight: 700; margin: 10px 0 4px; }
+.opt ul { margin: 0; padding-left: 0; list-style: none; }
+.opt li { padding-left: 1.6em; position: relative; margin: 4px 0; }
+.opt .pros li::before { content: "✔"; color: var(--good); position: absolute; left: 0; font-weight: 700; }
+.opt .cons li::before { content: "！"; color: var(--bad); position: absolute; left: 0; font-weight: 700; }
+.opt .cost { margin-top: 12px; background: var(--bg); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+
+/* 比較表：手機上改為卡片 */
+.cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cmp th, .cmp td { padding: 12px; border-bottom: 1px solid var(--line); text-align: center; }
+.cmp thead th { color: #fff; }
+.cmp tbody th { background: #F7FAFD; font-weight: 700; }
+.cmp td.better { background: var(--good-soft); font-weight: 700; }
+.cmp td.better::before { content: "👍 "; }
+@media (max-width: 560px) {
+  .cmp thead { display: none; }
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: 100%; }
+  .cmp tr { border-bottom: 6px solid var(--bg); }
+  .cmp tbody th { text-align: left; border-bottom: none; padding-bottom: 4px; }
+  .cmp td { text-align: left; border-bottom: none; padding: 6px 12px; display: flex; gap: 8px; }
+  .cmp td::after { content: none; }
+  .cmp td .who { flex: 0 0 6em; color: var(--muted); font-weight: 400; font-size: .95rem; padding-top: 2px; }
+}
+@media (min-width: 561px) { .cmp td .who { display: none; } }
+
+/* 測驗 */
+.q { margin-bottom: 14px; }
+.q .qt { font-weight: 700; margin-bottom: 8px; }
+.q .qn { color: var(--brand); margin-right: 4px; }
+.feedback { margin-top: 10px; border-radius: 10px; padding: 10px 12px; font-size: 1rem; }
+.feedback.ok { background: var(--good-soft); color: var(--good); }
+.feedback.no { background: var(--bad-soft); color: var(--bad); }
+.feedback .fb-ex { color: var(--ink); }
+
+/* 決定 */
+.decide .choice { font-size: 1.05rem; }
+.lean { background: var(--brand-soft); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+.lean .bar { display: flex; height: 14px; border-radius: 8px; overflow: hidden; background: var(--line); margin: 8px 0 4px; }
+.lean .bar i { display: block; height: 100%; }
+
+/* 摘要 */
+.sum-row { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.sum-row:last-child { border-bottom: none; }
+.sum-row .k { flex: 0 0 8em; color: var(--muted); }
+.sum-row .v { flex: 1; font-weight: 700; }
+.receipt { text-align: center; padding: 24px 16px; }
+.receipt .code { white-space: nowrap; font-size: clamp(1.2rem, 7vw, 2rem); font-weight: 800; letter-spacing: .08em; color: var(--brand); background: var(--brand-soft); border-radius: 12px; padding: 8px 16px; display: inline-block; margin: 8px 0; }
+
+/* 底部導覽 */
+.footer-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+  border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(20,50,80,.08); z-index: 10;
+}
+.footer-inner { max-width: 820px; margin: 0 auto; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
+.btn { border: none; border-radius: 12px; padding: 12px 20px; font-weight: 700; cursor: pointer; min-height: 56px; font-size: 1.05rem; }
+.btn.primary { background: var(--brand); color: var(--brand-ink); flex: 1; }
+.btn.primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: var(--bg); color: var(--ink); border: 2px solid var(--line); }
+.err { color: var(--bad); font-weight: 700; margin: 8px 0 0; }
+.field.invalid input, .field.invalid .choices, .field.invalid .scale { outline: 2px solid var(--bad); outline-offset: 3px; border-radius: 12px; }
+
+@media print {
+  .topbar, .footer-nav, .no-print { display: none !important; }
+  main { padding: 0; }
+  body { background: #fff; }
+}
+
+/* 月／日 下拉選單 */
+.md-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.md-pick select {
+  min-height: 52px; min-width: 4.5em; padding: 8px 12px; border: 2px solid var(--line); border-radius: 10px;
+  background: #fff; font-size: 1.05rem;
+}
+.md-pick select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.field.invalid .md-pick { outline: 2px solid var(--bad); outline-offset: 3px; border-radius: 12px; }
+
+/* 月曆（calendar 欄位） */
+.cal { border: 2px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; max-width: 520px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cal-title { font-weight: 700; font-size: 1.1rem; }
+.cal-nav { min-width: 52px; min-height: 52px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.cal-nav:disabled { opacity: .3; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-w { text-align: center; font-size: .8rem; color: var(--muted); padding: 2px 0; }
+.cal-w.we, .cal-d.we { color: var(--bad); }
+.cal-x { min-height: 48px; }
+.cal-d { min-height: 48px; border: 2px solid transparent; border-radius: 10px; background: var(--bg); font-size: 1rem; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 0; line-height: 1.1; }
+.cal-d small { font-size: .55rem; color: var(--brand); font-weight: 700; }
+.cal-d.today { border-color: var(--brand); }
+.cal-d.on { background: var(--brand); color: #fff; font-weight: 700; border-color: var(--brand); }
+.cal-d.on small { color: #fff; }
+.cal-d:focus-visible, .cal-nav:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--brand-soft); border-color: var(--brand); }
+.cal-picked { margin-top: 10px; font-size: 1rem; }
+.field.invalid .cal { outline: 2px solid var(--bad); outline-offset: 3px; }
+
+/* 個資告知 */
+.consent-box {
+  max-height: 260px; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 10px; font-size: .9rem; line-height: 1.7;
+}
+.consent-box p { margin: 0 0 8px; }
+.consent-box:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.consent-check { font-weight: 700; }
+.field.invalid .consent-check { border-color: var(--bad); }
+
+/* 首頁大標 */
+.hero { background: var(--brand); color: #fff; border: none; text-align: center; padding: 22px 18px; }
+.hero .hero-icon { font-size: 2.4rem; line-height: 1.2; }
+.hero .hero-title { font-size: 1.3rem; font-weight: 800; line-height: 1.5; }
+.hero .hero-min { display: inline-block; margin-top: 10px; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 14px; font-size: 1rem; }
+p.big { font-size: 1.15rem; font-weight: 700; }
+
+/* 個資同意（精簡版） */
+.consent-sum { font-size: 1.05rem; margin-bottom: 8px; }
+details.consent-more { margin-bottom: 10px; }
+details.consent-more > summary { cursor: pointer; color: var(--brand); font-weight: 700; font-size: .95rem; padding: 6px 0; min-height: 44px; }
+.consent-check { min-height: 64px; font-size: 1.15rem; }
+.consent-check .check-mark { flex-basis: 34px; height: 34px; }
+
+/* 一次一題（guide） */
+.gq { text-align: center; padding: 18px 16px 22px; }
+.gq-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+.gq-part { background: var(--brand-soft); color: var(--brand); border-radius: 999px; padding: 2px 12px; font-weight: 700; }
+.gq-count { font-weight: 700; white-space: nowrap; }
+.gq-icon { font-size: 3.2rem; line-height: 1.25; margin: 4px 0; }
+.gq-text { font-size: 1.3rem; font-weight: 700; line-height: 1.6; margin: 4px 0 6px; text-wrap: balance; }
+.gq-hint { color: var(--muted); font-size: 1rem; margin-bottom: 4px; }
+.gq-choices { display: grid; gap: 12px; margin-top: 18px; }
+.gq-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
+  min-height: 76px; padding: 10px 18px; font-size: 1.3rem; font-weight: 700;
+  border: 3px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.gq-btn .gi { font-size: 1.5rem; line-height: 1; }
+.gq-btn:hover { border-color: var(--brand); }
+.gq-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--brand-soft); border-color: var(--brand); }
+.gq-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.gq-choices.many .gq-btn { min-height: 64px; justify-content: flex-start; font-size: 1.15rem; }
+/* 3 個以內的選項（是／不是／不知道）並排，一眼看到全部答案 */
+.gq-choices.row { grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+.gq-choices.row .gq-btn { flex-direction: column; gap: 4px; min-height: 108px; padding: 10px 4px; font-size: 1.2rem; line-height: 1.3; }
+.gq-choices.row .gq-btn .gi { font-size: 1.7rem; }
+.gq-icon { font-size: 2.8rem; }
+.gq.invalid { outline: 3px solid var(--bad); outline-offset: 2px; }
+
+/* 結果（result） */
+.res { text-align: center; border: 4px solid var(--c, var(--brand)); padding: 22px 18px; }
+.res.yes { background: #FFF8EC; }
+.res.no { background: #EEF6FC; }
+.res-icon { font-size: 3.4rem; line-height: 1.2; }
+.res-staff { display: inline-block; background: var(--c, var(--brand)); color: #fff; border-radius: 999px; padding: 0 14px; font-size: .9rem; font-weight: 700; margin-bottom: 6px; }
+.res-title { font-size: 1.4rem; font-weight: 800; line-height: 1.45; color: #0B3D6B; }
+.res-sub { color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+.res-why { margin-top: 10px; font-weight: 700; }
+.reasons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0 12px; }
+.reasons span { background: #fff; border: 2px solid var(--c, var(--line)); border-radius: 999px; padding: 2px 14px; font-size: .95rem; font-weight: 700; }
+.res p { margin: 8px 0; }
+.res-next { background: #fff; border-radius: 12px; padding: 10px 14px; margin-top: 10px; font-weight: 700; }
+.more-title { font-size: 1.1rem; color: var(--muted); margin: 22px 0 8px; }
+details.more { padding: 0; }
+details.more > summary { cursor: pointer; padding: 16px 18px; font-weight: 700; min-height: 60px; list-style: none; display: flex; align-items: center; gap: 10px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::before { content: "＋"; color: var(--brand); font-weight: 800; }
+details.more[open] > summary::before { content: "－"; }
+details.more .more-body { padding: 0 18px 16px; }
+
+/* 送出後：填寫滿意度的大按鈕 */
+.btn.cta { display: block; width: 100%; text-align: center; text-decoration: none; font-size: 1.15rem; line-height: 1.5; padding: 16px 18px; margin: 0 0 14px; }
+.survey-box { text-align: center; }
+.survey-box h2 { font-size: 1.2rem; margin: 0 0 6px; }
+.survey-box .qr svg { width: min(240px, 70vw); height: auto; margin: 6px auto; display: block; }
+.sum-row.hot .v { color: #9A5B00; }
+.sum-row .k small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+
+/* 送出後：等待醫護討論 */
+.wait-box { display: flex; gap: 14px; align-items: center; border: 2px dashed var(--brand); background: var(--brand-soft); }
+.wait-dot { flex: 0 0 22px; height: 22px; border-radius: 50%; background: var(--brand); animation: waitPulse 1.4s ease-in-out infinite; }
+@keyframes waitPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .wait-dot { animation: none; } }
+.gq-fb { text-align: left; margin-top: 14px; font-size: 1.05rem; }
+
+/* 試用版：刪除誤填資料 */
+.del-box { border-color: #F2B8B5; background: #FFF8F7; }
+.del-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.del-row > span { flex: 1 1 14em; color: var(--muted); font-size: .95rem; }
+.del-warn { color: var(--bad); margin: 0 0 10px; }
+.btn.danger.solid { background: var(--bad); color: #fff; }
+.btn.danger { background: #fff; color: var(--bad); border: 2px solid var(--bad); }
+.btn.danger:hover { background: var(--bad-soft); }
+
+/* 左右拉條（guide 的 slider 題） */
+.gs .gq-text { margin-bottom: 12px; }
+.gs-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
+.gs-side { border: 3px solid var(--line); border-radius: 14px; padding: 8px 12px; font-size: 1rem; line-height: 1.55; background: #fff; transition: background .15s, border-color .15s; }
+.gs-side.l { border-top: 8px solid var(--lc); }
+.gs-side.r { border-top: 8px solid var(--rc); text-align: right; }
+.gs-side.l.on { border-color: var(--lc); background: color-mix(in srgb, var(--lc) 10%, #fff); }
+.gs-side.r.on { border-color: var(--rc); background: color-mix(in srgb, var(--rc) 10%, #fff); }
+.gs-tag { font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.gs-bar { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin: 14px 0 0; touch-action: none; user-select: none; }
+.gs-track { position: absolute; left: 10%; right: 10%; top: 26px; height: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--lc), #C9D3DE 50%, var(--rc)); }
+.gs-pt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; padding: 0; cursor: pointer; color: var(--ink); min-height: 86px; }
+.gs-dot { width: 42px; height: 42px; margin-top: 10px; border-radius: 50%; background: #fff; border: 4px solid #A9B6C4; transition: transform .12s, background .12s, border-color .12s; }
+.gs-pt.l .gs-dot { border-color: var(--lc); }
+.gs-pt.r .gs-dot { border-color: var(--rc); }
+.gs-num { font-size: 1.2rem; font-weight: 800; }
+.gs-pt.on .gs-dot { transform: scale(1.35); background: #5B6B7D; border-color: #fff; box-shadow: 0 0 0 4px #5B6B7D; }
+.gs-pt.l.on .gs-dot { background: var(--lc); box-shadow: 0 0 0 4px var(--lc); }
+.gs-pt.r.on .gs-dot { background: var(--rc); box-shadow: 0 0 0 4px var(--rc); }
+.gs-pt:focus-visible { outline: none; }
+.gs-pt:focus-visible .gs-dot { box-shadow: 0 0 0 5px var(--brand-soft), 0 0 0 8px var(--brand); }
+.gs-ends { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); }
+.gs-cap { margin-top: 6px; font-size: 1.15rem; font-weight: 800; color: #0B3D6B; background: var(--brand-soft); border-radius: 12px; padding: 8px 12px; }
+.gs-cap.muted { color: var(--muted); font-weight: 400; background: var(--bg); }
+.slv { color: var(--muted); font-weight: 400; margin-left: 4px; }
+/* 數字欄位的「不知道」按鈕（例如不知道體重） */
+.unk-btn { margin-top: 8px; }
+input:disabled { background: var(--bg); color: var(--muted); }
+
+/* 內建 SVG 圖示（svg:stomach 等），和 emoji 對齊 */
+.svg-ico { display: inline-block; vertical-align: -0.25em; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brandbar">
+      <div class="topbar-inner">
+        <img class="logo" id="logo" alt="" hidden>
+        <div class="org" id="org"></div>
+        <button class="tool-btn" id="btnFont" type="button" aria-label="調整字體大小">字體 A</button>
+        <button class="tool-btn" id="btnRead" type="button" aria-pressed="false">🔊 朗讀</button>
+      </div>
+    </div>
+    <div class="progress"><i id="progress" style="width:0"></i></div>
+    <div class="stepnav" id="stepnav"></div>
+  </header>
+  <div class="draft-banner" style="background:#E3F0FB;color:#1565A8">預覽模式：送出不會存檔</div><div class="draft-banner" id="draft" hidden>草稿版本：內容尚待科內審核，請勿用於正式衛教</div>
+  <main id="app" aria-live="polite"><p>載入中…</p></main>
+  <nav class="footer-nav">
+    <div class="footer-inner">
+      <button class="btn ghost" id="btnPrev" type="button">上一步</button>
+      <button class="btn primary" id="btnNext" type="button">下一步</button>
+    </div>
+  </nav>
+  <script>
+window.SDM_MODULE_ID = "remimazolam";
+const __CFG = {"version": "0.6.0", "enabled": true, "draft": false, "hospital": "花蓮慈濟醫院", "department": "麻醉部", "logo": "data:image/png;base64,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", "headerColor": "#001F62", "icon": "💉", "title": "胃鏡、大腸鏡或 ERCP 檢查，鎮靜麻醉藥物怎麼選？", "subtitle": "新一代鎮靜藥物（Remimazolam，BYFAVO）與傳統鎮靜藥物的說明", "estimatedMinutes": 3, "report": {"compare": [{"label": "焦慮程度下降（SDM 前−後，平均）", "before": "satisfaction.anxietyBefore", "after": "satisfaction.anxietyAfter"}]}, "privacyNote": "您填寫的資料僅供本院醫療團隊內部追蹤使用，絕不外流。", "options": [{"id": "remimazolam", "name": "新一代鎮靜藥物（Remimazolam，BYFAVO）", "short": "新一代藥物", "color": "#E08A00", "tagline": "較新的藥物，部分病人可以考慮；需要另外自費", "pros": ["檢查完，清醒時間通常比較快", "對血壓、呼吸的影響可能比較小（研究結果，每個人不一定相同）", "打針時手臂比較不會痛", "有解藥（拮抗劑），必要時可以讓藥效較快退掉"], "cons": ["需要另外自費 1,800 元", "仍然可能有血壓下降、呼吸變慢等鎮靜的風險", "只適用於成人、時間較短（約 30 分鐘內）的檢查", "有時需要再加其他藥物，才能睡得夠深", "上市時間較短，使用經驗比傳統藥物少"], "cost": "除自費麻醉費用外，需再另外自費 1,800 元"}, {"id": "traditional", "name": "傳統鎮靜藥物", "short": "傳統藥物", "color": "#1E88C8", "tagline": "使用多年、經驗豐富；已包含在自費麻醉費用內", "pros": ["使用多年，經驗豐富，大多數人使用都很安全", "已包含在自費麻醉費用內，不用另外付錢"], "cons": ["血壓下降、血氧變低的機會相對較高，年長或有心臟病的人要多注意", "打針時手臂可能會刺痛", "檢查完，清醒時間可能稍久"], "cost": "已包含在自費麻醉費用內"}], "steps": [{"id": "welcome", "type": "content", "nav": "開始", "speak": "您好。檢查時的鎮靜麻醉，有兩種藥物可以使用，兩種都是安全、常用的方式。請回答以下幾個問題，幫助麻醉醫師更快速的了解哪個適合您。一次只有一題，點選答案就好。看不清楚可以按右上角的「字體」放大。準備好了，請按畫面下方的「開始」。", "title": "您好！", "blocks": [{"kind": "text", "text": "檢查時的鎮靜麻醉，有兩種藥物可以使用，**兩種都是安全、常用的方式**。請回答以下幾個問題，幫助麻醉醫師更快速的了解哪個適合您。"}, {"kind": "list", "title": "只要 3 個步驟：", "items": ["① 填寫姓名等基本資料", "② 回答幾個問題：**一次一題**，點選答案就好", "③ 送出後，**麻醉醫師會和您一起討論**，再決定用哪一種藥物"]}, {"kind": "callout", "tone": "tip", "text": "字太小？按右上角「**字體**」放大。想用聽的？按「**朗讀**」。"}]}, {"id": "basic", "type": "form", "nav": "基本資料", "speak": "請先勾選「我同意」。再填寫檢查者的姓名、身分證字號最後四個數字、年齡、性別、身高、體重，最後在月曆上點選檢查日期。不知道體重的話，請按「不知道體重」。填好後，請按「下一步」。", "title": "基本資料", "intro": "請先勾選「我同意」，再填寫下面的資料。", "fields": [{"id": "consent", "label": "個人資料蒐集告知事項", "type": "consent", "required": true, "reportLabel": "同意個資蒐集", "agreeText": "我**同意**", "notice": ["**蒐集機關**：佛教慈濟醫療財團法人花蓮慈濟醫院 麻醉部。", "**蒐集目的**：提供胃鏡、大腸鏡或 ERCP（內視鏡逆行性膽胰管攝影）檢查鎮靜麻醉的醫療照護、醫病共享決策，以及醫療品質改善。", "**蒐集的資料**：姓名、身分證字號後四碼、聯絡電話、年齡、性別、檢查時間，以及您在本工具中的回答。", "**利用方式**：僅限本院醫療團隊於院內使用。統計分析時，會以去除個人識別的方式呈現，不會公開您的身分。", "**保存期間**：依本院相關規定保存。", "**您的權利**：依個人資料保護法第 3 條，您可以向本院麻醉部申請查詢、閱覽、複製、補充或更正、停止蒐集處理利用，或刪除您的個人資料。", "**不提供的影響**：您可以選擇不填寫本工具，不影響您的醫療權益；您仍可直接向醫護人員詢問麻醉相關問題。"], "summary": "您的資料只給本院醫療團隊使用，不會外流。"}, {"id": "name", "label": "檢查者的姓名", "type": "text", "required": true, "sensitive": true, "mask": "name"}, {"id": "idLast4", "label": "身分證字號最後 4 個數字", "type": "text", "required": true, "sensitive": true, "placeholder": "例：6789", "inputmode": "numeric", "maxlength": 4, "pattern": "^[0-9]{4}$", "patternMsg": "身分證字號後四碼請填 4 個數字"}, {"id": "age", "label": "檢查者的年齡（歲）", "type": "number", "required": true, "min": 0, "max": 120, "placeholder": "例：70"}, {"id": "sex", "label": "檢查者的性別", "type": "radio", "required": true, "options": [{"value": "M", "label": "男"}, {"value": "F", "label": "女"}]}, {"id": "height", "label": "檢查者的身高（公分）", "type": "number", "required": true, "min": 100, "max": 220, "placeholder": "例：160"}, {"id": "weight", "label": "檢查者的體重（公斤）", "type": "number", "required": true, "min": 20, "max": 250, "placeholder": "例：60", "unknownLabel": "不知道／不確定體重"}, {"id": "examDate", "label": "檢查日期", "type": "calendar", "required": true}]}, {"id": "screen", "type": "guide", "nav": "回答問題", "title": "回答問題", "intro": "一次一題，點選答案後會自動跳到下一題。不確定的話，選「不知道」就好。", "choices": [{"value": "yes", "label": "是", "icon": "⭕"}, {"value": "no", "label": "不是", "icon": "✖️"}, {"value": "unknown", "label": "不知道", "icon": "❓"}], "questions": [{"id": "age65", "part": "身體狀況", "icon": "🎂", "risk": true, "weight": 1, "short": "65 歲以上", "text": "檢查的人，今年 **65 歲以上**嗎？", "auto": {"field": "basic.age", "gte": 65}}, {"id": "adult", "part": "身體狀況", "icon": "🧑", "exclude": ["no"], "short": "未滿 18 歲", "reportLabel": "18 歲以上", "text": "檢查的人，今年 **18 歲以上**嗎？", "auto": {"field": "basic.age", "gte": 18}}, {"id": "exam", "part": "檢查項目", "icon": "🔎", "exclude": ["ercp"], "short": "ERCP 檢查時間可能超過 30 分鐘", "reportLabel": "檢查項目", "text": "這次要做的是**哪一種檢查**？", "choices": [{"value": "egd", "label": "胃鏡", "icon": "svg:stomach"}, {"value": "colon", "label": "大腸鏡", "icon": "svg:intestine"}, {"value": "both", "label": "胃鏡＋大腸鏡", "icon": "➕"}, {"value": "ercp", "label": "ERCP（膽胰管攝影）", "icon": "🩺"}]}, {"id": "heart", "part": "身體狀況", "icon": "❤️", "risk": true, "weight": 2, "short": "有心臟病", "text": "有**心臟病**嗎？", "hint": "例如：心臟衰竭、心絞痛、心肌梗塞、放過心臟支架或做過繞道手術、心律不整、心臟瓣膜疾病。"}, {"id": "htn", "part": "身體狀況", "icon": "🩸", "risk": true, "weight": 1, "short": "高血壓或曾中風", "text": "有**高血壓**，或曾經**中風**嗎？"}, {"id": "bmi", "part": "身體狀況", "icon": "⚖️", "risk": true, "weight": 1, "short": "體重過重（BMI 30 以上）", "reportLabel": "體重過重（BMI 30 以上）", "text": "體重是不是**比較重**（BMI 30 以上）？", "auto": {"bmi": ["basic.height", "basic.weight"], "gte": 30, "label": "依身高體重"}}, {"id": "liverKidney", "part": "身體狀況", "icon": "🧪", "exclude": true, "short": "有肝臟或腎臟疾病", "text": "有**肝臟或腎臟方面的疾病**嗎？", "hint": "例如：肝硬化、肝功能不好、腎功能不好、洗腎。"}, {"id": "allergy", "part": "身體狀況", "icon": "⚠️", "exclude": true, "short": "對鎮靜安眠藥過敏", "text": "曾經對**鎮靜藥或安眠藥過敏**嗎？", "hint": "例如：Midazolam（導眠靜）、Diazepam（煩寧）。也包括對點滴用的「右旋糖酐（Dextran）」過敏。"}, {"id": "mg", "part": "身體狀況", "icon": "💪", "exclude": true, "short": "有重症肌無力", "text": "有**重症肌無力**嗎？"}]}, {"id": "result", "type": "result", "nav": "結果", "from": "screen", "title": "初步結果", "rule": "有排除條件（未滿 18 歲、ERCP、肝腎疾病、對鎮靜安眠藥或 Dextran 過敏、重症肌無力）→ 請醫師評估；否則身體狀況分數 ≥ 2（心臟病 2 分；65 歲以上、高血壓或中風、BMI ≥ 30 各 1 分）→ 可考慮；其餘 → 傳統藥物", "riskAtLeast": 2, "suitable": {"option": "remimazolam", "icon": "💬", "title": "您可以考慮新一代鎮靜藥物", "subtitle": "Remimazolam（BYFAVO）", "text": "新一代藥物是**可以考慮的選擇之一**，特點是清醒通常比較快、對血壓和呼吸的影響可能比較小。不過，**傳統藥物也是安全的選擇**。新一代藥物需要另外自費 1,800 元。", "next": "要不要使用，送出後請和**麻醉醫師一起討論**再決定。用或不用都可以，都不會影響您的檢查。", "speak": "新一代鎮靜藥物，是您可以考慮的選擇之一，特點是清醒通常比較快、對血壓和呼吸的影響可能比較小。不過，傳統藥物也是安全的選擇。新一代藥物需要另外自費一千八百元。要不要使用，送出後請和麻醉醫師一起討論再決定。請按「下一步」。"}, "other": {"option": "traditional", "icon": "👍", "title": "使用傳統鎮靜藥物就可以", "text": "依照您的回答，**傳統鎮靜藥物對您是安全、合適的選擇**，而且已包含在自費麻醉費用內，不用另外付錢。", "next": "送出後，麻醉醫師會再和您確認。有任何問題，都可以提出來。", "speak": "依照您的回答，傳統鎮靜藥物對您是安全、合適的選擇，而且已包含在自費麻醉費用內，不用另外付錢。送出後，麻醉醫師會再和您確認。請按「下一步」。"}, "reasonsTitle": "因為您提到：", "excluded": {"option": "traditional", "color": "#55667A", "icon": "🩺", "title": "請和麻醉醫師討論用藥", "text": "依照您的回答，新一代藥物**不一定適合您**。麻醉醫師會依照您的身體狀況，幫您選擇合適的藥物。", "next": "送出後，麻醉醫師會和您討論。", "speak": "依照您的回答，新一代藥物不一定適合您。麻醉醫師會依照您的身體狀況，幫您選擇合適的藥物。送出後，麻醉醫師會和您討論。請按「下一步」。"}}, {"id": "summary", "type": "summary", "nav": "完成", "speak": "請確認畫面上的內容。沒有問題的話，請按下方的「確認送出」。", "speakAfterSubmit": "已經送出，謝謝您。醫護人員已經收到您的結果，等一下會和您討論。討論完之後，畫面上會出現「填寫滿意度」按鈕，請告訴我們您的感受。", "title": "送出給醫護人員", "intro": "按下面的「確認送出」，醫護人員就會收到您的結果。", "afterSubmit": "已送出！麻醉醫師已經收到您的結果，等一下會和您討論。", "afterSubmitTips": {"title": "檢查前提醒", "items": ["檢查前要**禁食 8 小時**", "有塗**指甲油**請先卸掉", "門診檢查的人，麻醉後當天**不能自己開車、騎車**，要有家屬陪同回家"]}, "surveyCta": "已經和醫護人員討論完了，請按這裡填寫滿意度（約 1 分鐘）", "surveyWait": "請等待醫護人員和您討論", "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。"}, {"id": "discussion", "audience": "staff", "type": "form", "nav": "討論紀錄", "title": "討論紀錄", "intro": "記錄這次討論的重點。<br><br>**病人端篩選規則（依 BYFAVO 仿單適應症）**<br>**適應症**：成人（18 歲以上）30 分鐘以內程序之鎮靜誘導與維持。<br>**排除（改由醫師評估）**：未滿 18 歲、ERCP（時間可能超過 30 分鐘）、肝腎疾病、對 benzodiazepine 或 Dextran 40 過敏、重症肌無力。<br>**可考慮**：身體狀況分數 ≥ 2 —— 心臟病 2 分；65 歲以上、高血壓或中風、BMI ≥ 30（依病人填的身高體重計算，不知道體重則不計分）各 1 分。", "fields": [{"id": "role", "label": "職稱", "type": "radio", "required": true, "options": [{"value": "anesthesiologist", "label": "麻醉醫師"}, {"value": "nurse", "label": "麻醉護理師"}, {"value": "other", "label": "其他"}]}, {"id": "with", "label": "參與討論者（可複選）", "type": "checkbox", "options": [{"value": "patient", "label": "病人本人"}, {"value": "family", "label": "家屬"}]}, {"id": "note", "label": "討論重點／備註", "type": "textarea"}]}, {"id": "satisfaction", "audience": "survey", "type": "guide", "nav": "滿意度", "title": "滿意度與回饋", "intro": "一次一題，點選最符合您感受的答案。", "questions": [{"id": "easy", "part": "網頁好不好用", "reportLabel": "網頁填寫容易度", "text": "這個網頁，**填起來會不會很難**？", "choices": [{"value": 5, "label": "非常容易", "icon": "😀"}, {"value": 4, "label": "容易", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 2, "label": "有點難", "icon": "🙁"}, {"value": 1, "label": "很難", "icon": "😣"}]}, {"id": "understand", "part": "網頁好不好用", "reportLabel": "內容容易理解", "text": "網頁裡的內容，**容易看得懂**嗎？", "choices": [{"value": 5, "label": "非常容易懂", "icon": "😀"}, {"value": 4, "label": "容易懂", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 2, "label": "有點難懂", "icon": "🙁"}, {"value": 1, "label": "很難懂", "icon": "😣"}]}, {"id": "time", "part": "網頁好不好用", "reportLabel": "填寫時間適當", "text": "填寫的**時間會不會太久**？", "choices": [{"value": 5, "label": "很快就填完", "icon": "😀"}, {"value": 4, "label": "剛剛好", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 2, "label": "有點久", "icon": "🙁"}, {"value": 1, "label": "太久了", "icon": "😣"}]}, {"id": "q1", "part": "小測驗", "quiz": true, "reportLabel": "小測驗：新一代藥物醒得比較快", "text": "新一代藥物，檢查完**醒來比較快**嗎？", "choices": [{"value": "yes", "label": "是", "icon": "⭕"}, {"value": "no", "label": "不是", "icon": "✖️"}, {"value": "unknown", "label": "不知道", "icon": "❓"}], "answer": "yes", "explain": "新一代藥物作用時間短，醒來比較快。"}, {"id": "q2", "part": "小測驗", "quiz": true, "reportLabel": "小測驗：新一代藥物需要另外自費", "text": "新一代藥物**不用另外付錢**，對嗎？", "choices": [{"value": "yes", "label": "是", "icon": "⭕"}, {"value": "no", "label": "不是", "icon": "✖️"}, {"value": "unknown", "label": "不知道", "icon": "❓"}], "answer": "no", "explain": "新一代藥物需要**另外自費 1,800 元**；傳統藥物已包含在自費麻醉費用內。"}, {"id": "helpful", "part": "討論之後", "reportLabel": "了解優缺點並幫助做決定", "text": "這次的說明和討論，有幫助您**了解兩種藥物、做出決定**嗎？", "choices": [{"value": 5, "label": "非常有幫助", "icon": "😀"}, {"value": 4, "label": "有幫助", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 2, "label": "不太有幫助", "icon": "🙁"}, {"value": 1, "label": "完全沒幫助", "icon": "😣"}]}, {"id": "anxietyBefore", "part": "討論之後", "noAvg": true, "reportLabel": "SDM 前焦慮程度", "text": "**討論之前**，您對這次麻醉有多擔心？", "choices": [{"value": 1, "label": "完全不擔心", "icon": "😀"}, {"value": 2, "label": "有一點擔心", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 4, "label": "很擔心", "icon": "🙁"}, {"value": 5, "label": "非常擔心", "icon": "😣"}]}, {"id": "anxietyAfter", "part": "討論之後", "noAvg": true, "reportLabel": "SDM 後焦慮程度", "text": "**討論之後**，您對這次麻醉還有多擔心？", "choices": [{"value": 1, "label": "完全不擔心", "icon": "😀"}, {"value": 2, "label": "有一點擔心", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 4, "label": "很擔心", "icon": "🙁"}, {"value": 5, "label": "非常擔心", "icon": "😣"}]}, {"id": "overall", "part": "討論之後", "reportLabel": "整體滿意度", "text": "整體來說，您對這次的說明和討論**滿意**嗎？", "choices": [{"value": 5, "label": "非常滿意", "icon": "😀"}, {"value": 4, "label": "滿意", "icon": "🙂"}, {"value": 3, "label": "普通", "icon": "😐"}, {"value": 2, "label": "不滿意", "icon": "🙁"}, {"value": 1, "label": "非常不滿意", "icon": "😣"}]}, {"id": "who", "part": "最後一題", "reportLabel": "填寫人", "text": "今天是**誰**填寫這份問卷？", "choices": [{"value": "self", "label": "檢查者本人", "icon": "🙋"}, {"value": "family", "label": "家屬", "icon": "👨‍👩‍👧"}, {"value": "helped", "label": "醫護人員協助填寫", "icon": "🧑‍⚕️"}]}]}, {"id": "surveyComment", "audience": "survey", "type": "form", "nav": "建議", "title": "還有其他建議嗎？", "intro": "沒有的話，直接按「送出」。", "speak": "如果還有其他建議，可以寫在這裡。沒有的話，直接按「送出」。", "fields": [{"id": "comment", "label": "建議（可以不填）", "type": "textarea", "placeholder": "例如：字可以再大一點"}]}, {"id": "options", "type": "options", "nav": "選項介紹", "speak": "有兩種藥物可以選擇，兩種都是安全的選擇。新一代鎮靜藥物，清醒時間通常比較快，對血壓、呼吸的影響可能比較小，但需要另外自費一千八百元，使用經驗也比較少。傳統鎮靜藥物，使用多年、經驗豐富，已包含在自費麻醉費用內，但血壓下降的機會相對較高。最後用哪一種，請和麻醉醫師討論。看完後，請按「下一步」。", "title": "兩種藥物介紹", "intro": "兩種藥物都能讓您在檢查時像睡著一樣，比較不會不舒服。兩種都是安全的選擇，差別在恢復速度、對血壓呼吸的影響和費用。", "audience": "reference"}, {"id": "compare", "type": "compare", "nav": "比較表", "speak": "這一頁是兩種藥物的比較表，兩種各有優點和缺點，沒有絕對的好壞。最後用哪一種，請和麻醉醫師討論。看完後，請按「下一步」。", "title": "兩種藥物比一比", "rows": [{"label": "檢查完清醒", "values": {"remimazolam": "通常比較快", "traditional": "可能稍久"}}, {"label": "對血壓、呼吸的影響", "values": {"remimazolam": "可能比較小，但仍可能發生", "traditional": "相對較常見，醫師會全程監測處理"}}, {"label": "打針時會不會痛", "values": {"remimazolam": "比較不會", "traditional": "可能會刺痛"}}, {"label": "有沒有解藥（拮抗劑）", "values": {"remimazolam": "有", "traditional": "沒有"}}, {"label": "使用經驗", "values": {"remimazolam": "較新的藥物", "traditional": "使用多年，經驗豐富"}}, {"label": "費用", "values": {"remimazolam": "另外自費 1,800 元", "traditional": "已含在自費麻醉費用內"}}], "note": "※ 每個人對藥物的反應不同，效果因人而異。最後用哪一種，請和麻醉醫師討論。", "audience": "reference"}, {"id": "knowledge", "type": "content", "nav": "認識麻醉", "speak": "鎮靜麻醉，就是讓檢查者在檢查時像睡著一樣，減少疼痛、噁心和腹脹。風險低，但需要禁食八小時以上，也仍然有可能發生低血氧、低血壓。看完後，請按「下一步」。", "title": "檢查時的鎮靜麻醉是什麼？", "blocks": [{"kind": "text", "text": "在鎮靜藥物的作用下，檢查者**感覺像睡著**，可以完全放鬆，減少檢查時的疼痛、噁心、腹脹等不舒服。"}, {"kind": "table", "rows": [["舒適度", "高"], ["檢查過程", "更穩定：檢查者放鬆，可避免因不適造成的生理反應（例如血壓升高），讓醫師更容易操作，提高檢查的完整性。"], ["適合對象", "對疼痛敏感、對檢查感到害怕、腹部曾開過刀、大腸較彎曲，或需要較長時間檢查的人。"], ["風險", "風險低，但仍需由麻醉專科醫師評估後進行；可能會有短暫頭暈、噁心等副作用。"], ["優點", "像睡一覺，完全放鬆，減少檢查時的疼痛、噁心、腹脹。"], ["缺點", "須禁食 8 小時以上；鎮靜藥物仍有發生低血氧、低血壓或呼吸抑制等併發症的可能。"]]}], "audience": "reference"}, {"id": "process", "type": "content", "nav": "麻醉流程", "speak": "檢查前，需要禁食八小時，並且卸除指甲油。檢查中，麻醉醫師和護理師會全程監測血壓、心跳和血氧。檢查後，會在恢復室觀察至少三十分鐘。門診檢查的人，當天請不要自己開車或騎車，要有家屬陪同回家。看完後，請按「下一步」。", "title": "麻醉的過程會怎麼進行？", "blocks": [{"kind": "phases", "items": [{"title": "檢查前", "icon": "📋", "points": ["**評估與溝通**：到麻醉訪視門診，由麻醉醫師評估麻醉風險，了解您的病史、過敏史、用藥情況，並和您討論麻醉方式。", "**準備事項**：檢查前通常需要**禁食 8 小時**。若有塗指甲油，**務必卸除**，因為會影響血氧濃度的監測。"]}, {"title": "檢查中", "icon": "🩺", "points": ["**建立監測**：進入檢查室後，會接上監測器，監測血壓、心跳、血中氧氣濃度。", "**給予藥物**：經由靜脈留置針注射麻醉藥物，讓您很快進入睡眠狀態。", "**檢查進行**：麻醉醫師會持續給藥維持麻醉。此時可能出現呼吸抑制、低血氧、低血壓或心跳過慢，麻醉專科護理師與麻醉醫師會**全程在旁監測**，確保安全。", "**呼吸道處理**：大多使用鼻導管給氧，少部分可能需要氧氣面罩；必要時醫師會使用呼吸輔助工具（如氣管內管或喉頭罩）維持呼吸道暢通。"]}, {"title": "檢查後", "icon": "🛏️", "points": ["**甦醒與觀察**：檢查結束後停止給藥，等您意識恢復、可以自己呼吸、生命徵象穩定後，送到恢復室。", "**恢復室觀察**：由麻醉醫師和護理人員持續監測，通常至少觀察 **30 分鐘**，穩定後回病房，或**由家屬陪同才能返家**。", "**可能的副作用**：可能有頭暈、噁心、嘔吐或身體痠痛，通常在數小時或數天內自行消失。"]}]}, {"kind": "callout", "tone": "warn", "title": "門診檢查者請注意", "text": "麻醉後當天**請勿自行開車、騎車**，需有家屬陪同返家。"}], "audience": "reference"}], "survey": {"title": "滿意度調查", "thanks": "謝謝您的回饋！醫護團隊已經收到，會用來改善這個網頁。", "speak": "每一題，請點選最符合您感受的答案。"}, "id": "remimazolam"};
+// 滿意度：#survey-preview 進入滿意度頁（預覽不存檔）
+window.SDM_SURVEY_URL = id => '#survey-' + id;
+{ const m = location.hash.match(/^#survey-([\w-]+)$/); if (m) window.SDM_SURVEY_ID = m[1]; }
+window.addEventListener('hashchange', () => location.reload());
+// 預覽：送出 15 秒後假裝「醫護已討論完」，示範滿意度按鈕自動出現
+const __sent = () => { try { return Number(sessionStorage.getItem('sdm:preview:sent')) || 0; } catch (e) { return 0; } };
+window.fetch = async (url, opt) => {
+  const ok = (b, s=200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
+  url = String(url);
+  if (url.startsWith('/api/modules/')) return ok(__CFG);
+  if (url === '/api/responses') { try { sessionStorage.setItem('sdm:preview:sent', Date.now()); } catch (e) {} console.log('預覽模式，送出資料：', JSON.parse(opt.body)); return ok({ ok: true, receipt: '預覽-0000', id: 'preview' }, 201); }
+  if (url.startsWith('/api/survey/')) return (opt && opt.method === 'POST') ? ok({ ok: true }, 201) : ok({ module_id: __CFG.id, receipt: '預覽-0000', done: false, discussed: !__sent() || Date.now() - __sent() > 15000 });
+  return ok({ error: 'preview' }, 404);
+};
+</script><script>/* SDM 共用引擎：依 /api/modules/<id> 回傳的 config.json 自動產生每一頁。
+   支援的頁面類型（step.type）：content / form / checklist / options / compare / quiz / preference / decision / guide / result / summary
+   - guide：一次一題的大按鈕問答（點選後自動跳下一題），適合長者
+   - result：依 guide 的回答算出建議結果（例如適合哪一種藥物）
+   三種模式：
+   - 病人端 /sdm/<主題>：顯示沒有 audience 的頁面，送出後產生回條編號
+   - 醫護討論 /staff/r/<填寫ID>：先顯示病人填寫內容，再帶病人走完 audience 為 "staff" 的頁面，儲存討論結果
+   - 滿意度 /survey/<填寫ID>：討論後由病人填寫 audience 為 "survey" 的頁面
+   audience 為 "reference" 的頁面不單獨出現，只在 result 頁的「想多了解」裡展開
+   新增 SDM 主題時不需修改此檔，只要新增 modules/<新主題>/config.json。 */
+(() => {
+  'use strict';
+  const staffId = window.SDM_STAFF_ID || (location.pathname.match(/^\/staff\/r\/([\w-]+)/) || [])[1];
+  const STAFF = !!staffId;
+  const surveyId = STAFF ? null : window.SDM_SURVEY_ID || (location.pathname.match(/^\/survey\/([\w-]+)/) || [])[1];
+  const SURVEY = !!surveyId;
+  const surveyUrl = id => window.SDM_SURVEY_URL ? window.SDM_SURVEY_URL(id) : `/survey/${encodeURIComponent(id)}`;
+  let moduleId = window.SDM_MODULE_ID || location.pathname.split('/').filter(Boolean)[1];
+  const source = new URLSearchParams(location.search).get('src') || '';
+  const STORE_KEY = STAFF ? `sdm:staff:${staffId}` : SURVEY ? `sdm:survey:${surveyId}` : `sdm:${moduleId}`;
+  let patientRecord = null; // 醫護模式：病人送出的那一筆
+  let surveyRec = null;     // 滿意度模式：{ module_id, receipt, done }
+  const $ = s => document.querySelector(s);
+  const app = $('#app');
+
+  let cfg, steps, state = { idx: 0, answers: {}, startedAt: new Date().toISOString(), receipt: null };
+
+  // ---------- 小工具 ----------
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // 只允許 **粗體** 與 <br>，其餘一律跳脫，避免設定檔內容造成 XSS
+  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;br\s*\/?&gt;/g, '<br>');
+  // 內建圖示：沒有合適 emoji 的器官圖，config 的 icon 寫 "svg:stomach" 這種格式（舊電腦也能顯示）
+  const SVG_ICONS = {
+    stomach: '<path d="M27 3v12" stroke="#C2566B" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M27 13c-1 8-9 9-13 16-6 11 0 27 17 28 14 1 24-7 25-19 1-9-6-15-13-12-5 2-7 7-9 3-2-4-1-10-1-16z" fill="#F4A3B1" stroke="#C2566B" stroke-width="3" stroke-linejoin="round"/><path d="M22 34c3 8 10 12 18 11" stroke="#E07A8E" stroke-width="2.5" stroke-linecap="round" fill="none"/>',
+    intestine: '<path d="M12 56V20q0-9 9-9h22q9 0 9 9v28q0 7-7 7h-6" stroke="#C2566B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M12 56V20q0-9 9-9h22q9 0 9 9v28q0 7-7 7h-6" stroke="#E9909F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M22 24q5-6 10 0t10 0M22 33q5-6 10 0t10 0M22 42q5-6 10 0t10 0" stroke="#F4A3B1" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  };
+  const ico = v => { const m = /^svg:(\w+)$/.exec(v || ''); return m && SVG_ICONS[m[1]] ? `<svg class="svg-ico" viewBox="0 0 64 64" width="1.3em" height="1.3em" aria-hidden="true">${SVG_ICONS[m[1]]}</svg>` : esc(v || ''); };
+  const ans = id => (state.answers[id] ??= {});
+  const optName = (id, step) => [...cfg.options, ...(step?.extraChoices || [])].find(o => o.id === id)?.name ?? id;
+  const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? '';
+  const save = () => { try { sessionStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} };
+  const load = () => { try { return JSON.parse(sessionStorage.getItem(STORE_KEY)); } catch (e) { return null; } };
+  const clear = () => { try { sessionStorage.removeItem(STORE_KEY); } catch (e) {} };
+
+  // ---------- 字體與朗讀 ----------
+  let fs = 0;
+  try { fs = Number(localStorage.getItem('sdm:fs')) || 0; } catch (e) {}
+  const applyFs = () => { document.documentElement.dataset.fs = fs; $('#btnFont').textContent = ['字體 A', '字體 A+', '字體 A++'][fs]; };
+  $('#btnFont').onclick = () => { fs = (fs + 1) % 3; applyFs(); try { localStorage.setItem('sdm:fs', fs); } catch (e) {} };
+  applyFs();
+
+  const canSpeak = 'speechSynthesis' in window;
+  if (!canSpeak) $('#btnRead').hidden = true;
+  const stopSpeak = () => { if (canSpeak) speechSynthesis.cancel(); $('#btnRead').setAttribute('aria-pressed', 'false'); };
+  // 朗讀：只念該頁 config 的 speak（重點＋填答引導）；沒設定時只念標題與說明
+  const plain = s => String(s || '').replace(/\*\*/g, '').replace(/<br\s*\/?>/g, '，');
+  $('#btnRead').onclick = () => {
+    if (speechSynthesis.speaking) return stopSpeak();
+    const s = steps[state.idx];
+    let text;
+    if (SURVEY && state.surveyDone) text = cfg.survey?.thanks || '謝謝您！';
+    else if (s.type === 'guide') {
+      const q = visibleQs(s)[gpos(s)];
+      text = q.type === 'slider'
+        ? `${q.text}。左邊：${q.left.text}。右邊：${q.right.text}。比較同意哪一邊，就點那一邊的數字；越靠邊，代表越同意。`
+        : `${q.text}。${q.hint || ''}請點選：${(q.choices || s.choices).map(c => c.label).join('、')}。`;
+    } else if (s.type === 'result') { const r = computeResult(s); text = resultBox(s, r).speak || ''; }
+    else text = (state.receipt && s.speakAfterSubmit) || s.speak || `${s.title}。${s.intro || ''}`;
+    text = plain(text);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-TW'; u.rate = 0.75;
+    u.onend = u.onerror = stopSpeak;
+    $('#btnRead').setAttribute('aria-pressed', 'true');
+    speechSynthesis.speak(u);
+  };
+
+  // ---------- 內容區塊 ----------
+  function renderBlock(b) {
+    switch (b.kind) {
+      case 'text': return `<p>${md(b.text)}</p>`;
+      case 'list': return `<div class="card">${b.title ? `<p><strong>${md(b.title)}</strong></p>` : ''}<ul class="list">${b.items.map(i => `<li>${md(i)}</li>`).join('')}</ul></div>`;
+      case 'callout': return `<div class="callout ${esc(b.tone || 'info')}">${b.title ? `<div class="ct">${md(b.title)}</div>` : ''}<div>${md(b.text)}</div></div>`;
+      case 'image': return `<figure class="card" style="margin:0 0 14px"><img src="/modules/${moduleId}/assets/${esc(b.src)}" alt="${esc(b.alt || '')}" style="max-width:100%;height:auto">${b.caption ? `<figcaption class="intro">${md(b.caption)}</figcaption>` : ''}</figure>`;
+      case 'video': return `<div class="card"><video controls preload="metadata" style="width:100%" src="/modules/${moduleId}/assets/${esc(b.src)}"></video></div>`;
+      case 'table':
+        if (b.header) return `<div style="overflow-x:auto"><table class="grid"><thead><tr>${b.header.map(h => `<th>${md(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+        return `<table class="kv"><tbody>${b.rows.map(([k, v]) => `<tr><th>${md(k)}</th><td>${md(v)}</td></tr>`).join('')}</tbody></table>`;
+      case 'phases': return b.items.map(ph => `<div class="card phase"><div class="ph-icon" aria-hidden="true">${ico(ph.icon || '•')}</div><div><h3>${md(ph.title)}</h3><ul>${ph.points.map(p => `<li>${md(p)}</li>`).join('')}</ul></div></div>`).join('');
+      case 'refs': return `<div class="refs card"><div>${md(b.title || '參考文獻')}</div><ol>${b.items.map(i => `<li>${md(i)}</li>`).join('')}</ol></div>`;
+      default: return '';
+    }
+  }
+
+  // ---------- 各類頁面 ----------
+  const R = {};
+  R.content = s => s.blocks.map(renderBlock).join('');
+
+  function choiceGroup(name, options, current, { block = false, type = 'radio' } = {}) {
+    return `<div class="choices">${options.map(o => {
+      const checked = type === 'checkbox' ? (current || []).includes(o.value) : current === o.value;
+      return `<label class="choice${block ? ' block' : ''}"><input type="${type}" name="${esc(name)}" value="${esc(o.value)}"${checked ? ' checked' : ''}>${type === 'checkbox' ? '<span class="check-mark"></span>' : ''}<span>${md(o.label)}</span></label>`;
+    }).join('')}</div>`;
+  }
+
+  // ---------- 月曆（calendar 欄位）：過去的日期不顯示，可往後翻 maxMonths 個月（預設 6）----------
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const todayIso = () => isoOf(new Date());
+  const calView = {};  // 各欄位目前顯示的月份 { y, m }（m 為 0–11）
+  function calHtml(f, v) {
+    const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const maxM = f.maxMonths ?? 6;
+    if (!calView[f.id]) {
+      const sel = /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= isoOf(t0) ? v.split('-').map(Number) : null;
+      calView[f.id] = sel ? { y: sel[0], m: sel[1] - 1 } : { y: t0.getFullYear(), m: t0.getMonth() };
+    }
+    const { y, m } = calView[f.id];
+    const off = (y - t0.getFullYear()) * 12 + (m - t0.getMonth());
+    const last = new Date(t0.getFullYear(), t0.getMonth() + maxM + 1, 0);  // 可選的最後一天
+    const first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push('<span class="cal-x"></span>');
+    for (let d = 1; d <= dim; d++) {
+      const dt = new Date(y, m, d), iso = isoOf(dt);
+      if (dt < t0 || dt > last) { cells.push('<span class="cal-x"></span>'); continue; }  // 過去的日期不顯示
+      const today = dt.getTime() === t0.getTime();
+      cells.push(`<button type="button" class="cal-d${iso === v ? ' on' : ''}${today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' we' : ''}" data-date="${iso}" aria-label="${y}年${m + 1}月${d}日${today ? '（今天）' : ''}" aria-pressed="${iso === v}"><span>${d}</span>${today ? '<small>今天</small>' : ''}</button>`);
+    }
+    const wk = '日一二三四五六';
+    const picked = v && v >= isoOf(t0) ? (() => { const [a, b, c] = v.split('-').map(Number); return `${a} 年 ${b} 月 ${c} 日（星期${wk[new Date(a, b - 1, c).getDay()]}）`; })() : '';
+    return `<div class="cal-head"><button type="button" class="cal-nav" data-nav="-1"${off <= 0 ? ' disabled' : ''} aria-label="上個月">‹</button>
+      <div class="cal-title">${y} 年 ${m + 1} 月</div>
+      <button type="button" class="cal-nav" data-nav="1"${off >= maxM ? ' disabled' : ''} aria-label="下個月">›</button></div>
+      <div class="cal-grid no-speak">${[...wk].map((w, i) => `<span class="cal-w${i % 6 === 0 ? ' we' : ''}">${w}</span>`).join('')}${cells.join('')}</div>
+      <div class="cal-picked">${picked ? `已選：<b>${picked}</b>` : '請點選上面的日期'}</div>`;
+  }
+
+  R.form = s => {
+    const a = ans(s.id);
+    return `<div class="card">${s.fields.map(f => {
+      const lab = `${md(f.label)}${f.required ? ' <span class="req">*</span>' : ''}${f.sensitive ? '<span class="sens no-speak">個資</span>' : ''}`;
+      const v = a[f.id];
+      let input;
+      if (f.type === 'radio') input = choiceGroup(f.id, f.options, v);
+      else if (f.type === 'checkbox') input = choiceGroup(f.id, f.options, v, { type: 'checkbox', block: true });
+      else if (f.type === 'scale') {
+        const nums = []; for (let i = f.min ?? 1; i <= (f.max ?? 5); i++) nums.push(i);
+        input = `<div class="scale" style="grid-template-columns:repeat(${nums.length},1fr)">${nums.map(n => `<label class="choice"><input type="radio" name="${esc(f.id)}" value="${n}"${v === n ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+                 <div class="scale-labels no-speak"><span>${esc(f.minLabel || '')}</span><span>${esc(f.maxLabel || '')}</span></div>`;
+      }
+      else if (f.type === 'monthday') {  // 月／日 下拉選單（比手機原生日期選擇器好操作）
+        const [mm, dd] = String(v || '/').split('/');
+        const opt = (n, cur) => `<option value="${n}"${String(n) === cur ? ' selected' : ''}>${n}</option>`;
+        input = `<div class="md-pick"><select name="${esc(f.id)}" data-part="m" aria-label="月"><option value="">－</option>${Array.from({ length: 12 }, (_, i) => opt(i + 1, mm)).join('')}</select><span>月</span>
+                 <select name="${esc(f.id)}" data-part="d" aria-label="日"><option value="">－</option>${Array.from({ length: 31 }, (_, i) => opt(i + 1, dd)).join('')}</select><span>日</span></div>`;
+      }
+      else if (f.type === 'consent') {  // 個資告知＋同意勾選（有 summary 時先顯示一句話，全文收在「看完整說明」裡）
+        const box = `<div class="consent-box" tabindex="0" aria-label="個人資料蒐集告知事項">${(f.notice || []).map(t => `<p>${md(t)}</p>`).join('')}</div>`;
+        input = (f.summary ? `<p class="consent-sum">${md(f.summary)}</p><details class="consent-more"><summary>點這裡看完整說明</summary>${box}</details>` : box) + `
+          <label class="choice block consent-check"><input type="checkbox" name="${esc(f.id)}"${v === true ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.agreeText || '我已閱讀並同意')}</span></label>`;
+      }
+      else if (f.type === 'ymd') {  // 年／月／日 下拉選單（會跨年，所以含年份）；值存成 YYYY-MM-DD
+        const [yy, mm, dd] = String(v || '').split('-').map(x => x ? String(Number(x)) : '');
+        const thisYear = new Date().getFullYear();
+        const years = f.years || [thisYear, thisYear + 1];
+        const opt = (n, cur) => `<option value="${n}"${String(n) === cur ? ' selected' : ''}>${n}</option>`;
+        const dim = yy && mm ? new Date(Number(yy), Number(mm), 0).getDate() : 31;
+        input = `<div class="md-pick"><select name="${esc(f.id)}" data-part="y" aria-label="年"><option value="">－</option>${years.map(y => opt(y, yy)).join('')}</select><span>年</span>
+                 <select name="${esc(f.id)}" data-part="m" aria-label="月"><option value="">－</option>${Array.from({ length: 12 }, (_, i) => opt(i + 1, mm)).join('')}</select><span>月</span>
+                 <select name="${esc(f.id)}" data-part="d" aria-label="日"><option value="">－</option>${Array.from({ length: dim }, (_, i) => opt(i + 1, dd)).join('')}</select><span>日</span></div>`;
+      }
+      else if (f.type === 'calendar') input = `<div class="cal" data-cal="${esc(f.id)}">${calHtml(f, v)}</div>`;  // 月曆點選日期，只顯示今天以後；值存成 YYYY-MM-DD
+      else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
+      else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
+      // 數字欄位可設 unknownLabel：多一個「不知道」按鈕，按下後存成 "unknown"
+      if (f.type === 'number' && f.unknownLabel) {
+        const unk = v === 'unknown';
+        input = input.replace(`value="unknown"`, 'value=""').replace(' autocomplete="off">', ` autocomplete="off"${unk ? ' disabled' : ''}>`)
+          + `<div class="unk-btn"><label class="choice"><input type="checkbox" name="${esc(f.id)}" data-unk="1"${unk ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.unknownLabel)}</span></label></div>`;
+      }
+      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'calendar', 'consent'].includes(f.type);
+      return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
+    }).join('')}</div>`;
+  };
+  function bindForm(s) {
+    const a = ans(s.id);
+    app.querySelectorAll('.cal[data-cal]').forEach(box => {
+      const f = s.fields.find(x => x.id === box.dataset.cal); if (!f) return;
+      box.addEventListener('click', e => {
+        const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-date]');
+        if (nav && !nav.disabled) { const v = calView[f.id], d = new Date(v.y, v.m + Number(nav.dataset.nav), 1); calView[f.id] = { y: d.getFullYear(), m: d.getMonth() }; }
+        else if (day) { a[f.id] = day.dataset.date; box.closest('.field').classList.remove('invalid'); save(); }
+        else return;
+        box.innerHTML = calHtml(f, a[f.id]);
+        (box.querySelector(day ? '.cal-d.on' : `[data-nav="${nav?.dataset.nav}"]`) || box.querySelector('.cal-nav:not([disabled])'))?.focus();
+      });
+    });
+    app.querySelectorAll('input, textarea, select').forEach(el => {
+      const f = s.fields.find(x => x.id === el.name); if (!f) return;
+      el.addEventListener(['radio', 'checkbox', 'select-one'].includes(el.type) ? 'change' : 'input', () => {
+        if (f.type === 'consent') a[f.id] = el.checked;
+        else if (f.type === 'ymd') {
+          const part = k => app.querySelector(`select[name="${f.id}"][data-part="${k}"]`);
+          const y = part('y').value, m = part('m').value, dSel = part('d');
+          if (y && m) {  // 依年月調整「日」的選項（例如 2 月只有 28 或 29 天）
+            const dim = new Date(Number(y), Number(m), 0).getDate(), keep = Number(dSel.value) <= dim ? dSel.value : '';
+            if (dSel.options.length - 1 !== dim) {
+              dSel.innerHTML = '<option value="">－</option>' + Array.from({ length: dim }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+              dSel.value = keep;
+            }
+          }
+          const d = dSel.value;
+          a[f.id] = y && m && d ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+        }
+        else if (f.type === 'monthday') {
+          const m = app.querySelector(`select[name="${f.id}"][data-part="m"]`).value, d = app.querySelector(`select[name="${f.id}"][data-part="d"]`).value;
+          a[f.id] = m && d ? `${m}/${d}` : '';
+        }
+        else if (f.type === 'checkbox') a[f.id] = [...app.querySelectorAll(`input[name="${f.id}"]:checked`)].map(x => x.value);
+        else if (f.type === 'scale') a[f.id] = Number(el.value);
+        else if (f.type === 'number' && el.dataset.unk) {
+          const box = app.querySelector(`input[type="number"][name="${f.id}"]`);
+          a[f.id] = el.checked ? 'unknown' : undefined; box.disabled = el.checked; if (el.checked) box.value = '';
+        }
+        else if (f.type === 'number') a[f.id] = el.value === '' ? undefined : Number(el.value);
+        else a[f.id] = el.value.trim();
+        el.closest('.field').classList.remove('invalid');
+        save();
+      });
+    });
+  }
+
+  function checklistResult(s) {
+    const n = (ans(s.id).checked || []).length;
+    const r = s.threshold != null && n >= s.threshold ? s.resultHigh : s.resultLow;
+    return { n, high: r === s.resultHigh, r };
+  }
+  R.checklist = s => {
+    const checked = ans(s.id).checked || [];
+    const groups = s.groups || [{ id: undefined, title: '' }];
+    return groups.map(g => `<div class="card">${g.title ? `<h3 class="group-title">${md(g.title)}</h3>` : ''}
+      ${choiceGroup('chk', s.items.filter(i => !g.id || i.group === g.id).map(i => ({ value: i.id, label: i.text })), checked, { type: 'checkbox', block: true })}</div>`).join('')
+      + `<div id="chkResult"></div>`;
+  };
+  function bindChecklist(s) {
+    const upd = () => {
+      ans(s.id).checked = [...app.querySelectorAll('input[name="chk"]:checked')].map(x => x.value);
+      const { n, high, r } = checklistResult(s);
+      $('#chkResult').innerHTML = r ? `<div class="result ${high ? 'high' : 'low'}"><div class="rt">${md(r.title)}</div><div>${md(r.text.replace('{n}', n))}</div></div>` : '';
+      save();
+    };
+    app.querySelectorAll('input[name="chk"]').forEach(el => el.addEventListener('change', upd));
+    upd();
+  }
+
+  // 醫護模式第一頁：病人填寫內容重點
+  R.patientInfo = () => {
+    const rec = patientRecord, rows = [];
+    const t = new Date(rec.created_at).toLocaleString('zh-TW', { hour12: false });
+    let html = `<p><a href="/staff">← 回到病人清單</a></p><div class="card"><div class="sum-row"><div class="k">填寫時間</div><div class="v">${esc(t)}</div></div>`
+      + (rec.discussed_at ? `<div class="sum-row"><div class="k">上次討論</div><div class="v">${esc(new Date(rec.discussed_at).toLocaleString('zh-TW', { hour12: false }))}（${esc(rec.discussed_by || '')}）</div></div>` : '') + `</div>`;
+    // 順序：想問醫師的問題 → 風險評估 → 基本資料（醫護最需要先看到的放最上面）
+    const askHtml = [], riskHtml = [], infoHtml = [], surveyHtml = [];
+    for (const s of cfg.steps.filter(x => !x.audience)) {
+      const a = state.answers[s.id] || {};
+      if (s.type === 'result') riskHtml.unshift(resultCard(s, { staff: true }));
+      if (s.type === 'guide') riskHtml.push(guideAnswersHtml(s, a, '病人的回答'));
+      if (s.type === 'checklist') {
+        const { n, high, r } = checklistResult(s);
+        const items = (a.checked || []).map(id => s.items.find(i => i.id === id)?.text).filter(Boolean);
+        riskHtml.push(`<div class="result ${high ? 'high' : 'low'}" style="margin-bottom:14px"><div class="rt">${md(s.nav || s.title)}：勾選 ${n} 項${r ? `（${md(r.title)}）` : ''}</div>${items.length ? `<ul class="list">${items.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : ''}</div>`);
+      }
+      if (s.type === 'form') {
+        const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
+        const val = f => { const v = a[f.id]; if (v === 'unknown' && f.unknownLabel) return f.unknownLabel; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
+        const ask = filled.filter(f => f.type === 'textarea');
+        if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
+        const rest = filled.filter(f => f.type !== 'textarea');
+        if (rest.length) infoHtml.push(`<div class="card"><h3 class="group-title">${md(s.title)}</h3>${rest.map(f => `<div class="sum-row"><div class="k">${md(f.reportLabel || f.label)}</div><div class="v">${esc(val(f))}</div></div>`).join('')}</div>`);
+      }
+    }
+    const sv = cfg.steps.filter(x => x.audience === 'survey');
+    if (sv.length) {
+      if (rec.survey_at) {
+        surveyHtml.push(`<h2 class="more-title">滿意度回饋（${esc(new Date(rec.survey_at).toLocaleString('zh-TW', { hour12: false }))}）</h2>`);
+        for (const s of sv) {
+          const a = state.answers[s.id] || {};
+          if (s.type === 'guide') surveyHtml.push(guideAnswersHtml(s, a, s.title));
+          if (s.type === 'form') for (const f of s.fields) if (a[f.id]) surveyHtml.push(`<div class="callout info"><div class="ct">${md(f.label.replace(/（可以不填）/, ''))}</div><div>${esc(a[f.id])}</div></div>`);
+        }
+      } else if (rec.discussed_at) surveyHtml.push(surveyBox('這位病人還沒填滿意度', '已經討論過了，請病人掃描 QR Code 補填，或把這台裝置交給病人填寫。'));
+      else surveyHtml.push('<p class="intro">滿意度：儲存討論結果後，病人才能填寫。</p>');
+    }
+    // 試用版：可刪除誤填的資料（正式版請由後台 /admin 刪除，會留下操作紀錄）
+    // 不用瀏覽器的 confirm()：claude.ai 預覽頁會擋掉跳出視窗，改在頁面上確認
+    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><div class="del-row"><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button></div>
+      <div id="delConfirm" hidden><p class="del-warn">確定要刪除這位病人的<b>所有資料</b>（回答、討論紀錄、滿意度）嗎？<b>刪除後無法復原。</b></p>
+      <div class="del-row"><button type="button" class="btn danger solid" id="btnDeleteYes">確定刪除</button><button type="button" class="btn ghost" id="btnDeleteNo">取消</button></div></div><div id="delErr"></div></div>` : '';
+    return html.replace('回到病人清單</a></p>', '回到病人清單</a></p>' + del) + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('');
+  };
+
+  R.options = () => `<div class="opts">${cfg.options.map(o => `
+    <div class="card opt" style="--c:${esc(o.color || '')}">
+      <h3>${md(o.name)}</h3><div class="tag">${md(o.tagline || '')}</div>
+      ${o.pros?.length ? `<div class="pc-title">優點</div><ul class="pros">${o.pros.map(p => `<li>${md(p)}</li>`).join('')}</ul>` : ''}
+      ${o.cons?.length ? `<div class="pc-title">需要考慮的地方</div><ul class="cons">${o.cons.map(p => `<li>${md(p)}</li>`).join('')}</ul>` : ''}
+      ${o.cost ? `<div class="cost">💰 ${md(o.cost)}</div>` : ''}
+    </div>`).join('')}</div>`;
+
+  R.compare = s => `<table class="cmp"><thead><tr><th style="background:#55667A">比較項目</th>${cfg.options.map(o => `<th style="background:${esc(o.color)}">${md(o.short || o.name)}</th>`).join('')}</tr></thead>
+    <tbody>${s.rows.map(r => `<tr><th scope="row">${md(r.label)}</th>${cfg.options.map(o => `<td class="${r.better === o.id ? 'better' : ''}"><span class="who" style="color:${esc(o.color)}">${md(o.short || o.name)}</span><span>${md(r.values[o.id] ?? '—')}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
+    ${s.note ? `<p class="intro" style="margin-top:12px">${md(s.note)}</p>` : ''}`;
+
+  R.quiz = s => {
+    const a = ans(s.id);
+    return s.questions.map((q, i) => `<div class="card q" data-q="${esc(q.id)}">
+      <div class="qt"><span class="qn">${i + 1}.</span>${md(q.text)}</div>
+      ${choiceGroup(q.id, s.choices, a[q.id])}
+      <div class="fb">${a[q.id] ? quizFeedback(s, q, a[q.id]) : ''}</div></div>`).join('');
+  };
+  const quizFeedback = (s, q, v) => {
+    const ok = v === q.answer;
+    return `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? '✔ 答對了！' : `正確答案是「${esc(labelOf(s.choices, q.answer))}」`}</b>${q.explain ? `<div class="fb-ex">${md(q.explain)}</div>` : ''}</div>`;
+  };
+  function bindQuiz(s) {
+    app.querySelectorAll('.q input').forEach(el => el.addEventListener('change', () => {
+      const q = s.questions.find(x => x.id === el.name);
+      ans(s.id)[q.id] = el.value;
+      const box = el.closest('.q'); box.classList.remove('invalid');
+      box.querySelector('.fb').innerHTML = quizFeedback(s, q, el.value);
+      save();
+    }));
+  }
+
+  R.preference = s => {
+    const a = ans(s.id);
+    return s.items.map((it, i) => `<div class="card q field" data-field="${esc(it.id)}">
+      <div class="qt"><span class="qn">${i + 1}.</span>${md(it.text)}</div>${choiceGroup(it.id, s.scale, a[it.id])}</div>`).join('');
+  };
+  function bindPreference(s) {
+    app.querySelectorAll('input').forEach(el => el.addEventListener('change', () => {
+      ans(s.id)[el.name] = el.value; el.closest('.field').classList.remove('invalid'); save();
+    }));
+  }
+
+  // 依「在意的事」與風險勾選，統計傾向哪個選項（僅供參考，不代替決定）
+  function computeLean() {
+    const tally = Object.fromEntries(cfg.options.map(o => [o.id, 0]));
+    for (const s of steps) {
+      if (s.type === 'preference') for (const it of s.items) {
+        const to = it.leansTo?.[ans(s.id)[it.id]]; if (to in tally) tally[to]++;
+      }
+      if (s.type === 'checklist') {
+        const { r } = checklistResult(s);
+        if (r?.leansTo in tally) tally[r.leansTo]++;
+      }
+    }
+    // 病人端 guide 的回答：符合的身體狀況與在意的事算給 result 的「適合」選項；preferUnless（例如費用不行）算給另一個選項
+    for (const rs of cfg.steps.filter(x => x.type === 'result' && !x.audience)) {
+      const r = computeResult(rs); if (!r) continue;
+      const to = rs.suitable.option, other = rs.other.option;
+      if (to in tally) tally[to] += r.risk.length + r.prefer.length;
+      if (r.costConcern && other in tally) tally[other]++;
+    }
+    return tally;
+  }
+  function leanHtml() {
+    const t = computeLean(); const total = Object.values(t).reduce((a, b) => a + b, 0);
+    if (!total) return '';
+    return `<div class="lean"><strong>${STAFF ? '依照病人的回答與討論，比較傾向：' : '依照您的回答，您在意的事情比較傾向：'}</strong>
+      <div class="bar">${cfg.options.map(o => `<i style="width:${t[o.id] / total * 100}%;background:${esc(o.color)}"></i>`).join('')}</div>
+      <div style="font-size:1rem">${cfg.options.map(o => `<span style="color:${esc(o.color)};font-weight:700">■</span> ${md(o.short || o.name)}：${t[o.id]} 項`).join('　')}</div>
+      <div class="intro" style="margin:6px 0 0;font-size:1rem">這只是整理您的想法，最後的決定由您決定。</div></div>`;
+  }
+
+  R.decision = s => {
+    const a = ans(s.id);
+    const choices = [...cfg.options.map(o => ({ value: o.id, label: o.name })), ...(s.extraChoices || []).map(o => ({ value: o.id, label: o.name }))];
+    const rd = s.readiness;
+    return leanHtml() + `<div class="card decide field" data-field="choice">${choiceGroup('choice', choices, a.choice, { block: true })}</div>`
+      + (rd ? `<h2 class="step-title" style="font-size:1.15rem">${md(rd.title)}</h2>` + rd.items.map(it => `<div class="card q field" data-field="${esc(it.id)}"><div class="qt">${md(it.text)}</div>${choiceGroup('rd_' + it.id, rd.choices, a.readiness?.[it.id])}</div>`).join('') : '');
+  };
+  function bindDecision(s) {
+    app.querySelectorAll('input').forEach(el => el.addEventListener('change', () => {
+      const a = ans(s.id);
+      if (el.name === 'choice') a.choice = el.value;
+      else (a.readiness ??= {})[el.name.slice(3)] = el.value;
+      el.closest('.field').classList.remove('invalid'); save();
+    }));
+  }
+
+
+  // ---------- 一次一題（guide）----------
+  // 題目可設 auto：例如 { "field": "basic.age", "gte": 65 }，已填年齡就自動回答、不再問
+  const getPath = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
+  // auto 也可以是 { "bmi": ["basic.height", "basic.weight"], "gte": 30 }：依身高（公分）、體重（公斤）算 BMI；填「不知道」→ 回答 unknown
+  const autoVal = (answers, au) => {
+    if (au.bmi) { const [h, w] = au.bmi.map(k => getPath(answers, k)); if (h === 'unknown' || w === 'unknown') return 'unknown'; return typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
+    const v = getPath(answers, au.field); return typeof v === 'number' ? v : undefined;
+  };
+  const autoKnown = q => q.auto && autoVal(state.answers, q.auto) !== undefined;
+  function autoFill(s) {
+    for (const q of s.questions) if (autoKnown(q)) { const v = autoVal(state.answers, q.auto); ans(s.id)[q.id] = v === 'unknown' ? 'unknown' : v >= q.auto.gte ? 'yes' : 'no'; }
+  }
+  // onlyIf：{ "none": ["age65", ...] } → 這些題目都沒有回答「是」時才問（例如沒有任何適應症時，才問想不想了解）
+  // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
+  // risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
+  // exclude：true 表示回答「是」就排除；也可以是值的陣列，例如 ["ercp"]、["no"]
+  // onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問
+  function screenEval(g, rs, a) {
+    const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
+    const exVals = q => q.exclude === true ? ['yes'] : Array.isArray(q.exclude) ? q.exclude : [];
+    const base = g.questions.filter(q => !q.onlyIf);
+    const scoreOf = qs => qs.filter(q => q.risk && yes(q)).reduce((n, q) => n + (q.weight ?? 1), 0);
+    const need = rs?.riskAtLeast ?? 1;
+    const baseMet = scoreOf(base) >= need, baseEx = base.some(q => exVals(q).includes(a[q.id]));
+    const asked = q => { const o = q.onlyIf; if (!o) return true;
+      if (o.none && o.none.some(id => a[id] === 'yes')) return false;
+      if (o.notMet && baseMet) return false;
+      if (o.notExcluded && baseEx) return false;
+      return true; };
+    const live = g.questions.filter(asked);
+    const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
+    return { asked, live, risk, prefer, exclude, score: scoreOf(live), need, exVals };
+  }
+  const resultOf = g => cfg.steps.find(x => x.type === 'result' && !x.audience && x.from === g.id);
+  const asked = (s, q) => screenEval(s, resultOf(s), ans(s.id)).asked(q);
+  const visibleQs = s => s.questions.filter(q => !autoKnown(q) && asked(s, q));
+  const gpos = s => Math.min(Math.max((state.gq ??= {})[s.id] || 0, 0), Math.max(visibleQs(s).length - 1, 0));
+  const setGpos = (s, i) => { (state.gq ??= {})[s.id] = i; };
+  let advTok = 0;  // 點選後自動跳題的計時；按上一步／下一步時作廢
+
+  R.guide = s => {
+    autoFill(s);
+    const qs = visibleQs(s), i = gpos(s), q = qs[i], a = ans(s.id);
+    if (q.type === 'slider') return sliderHtml(s, q, qs, i, a[q.id]);
+    const choices = q.choices || s.choices;
+    return `<div class="card gq" data-q="${esc(q.id)}">
+      <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
+      ${q.icon ? `<div class="gq-icon" aria-hidden="true">${ico(q.icon)}</div>` : ''}
+      <div class="gq-text">${md(q.text)}</div>
+      ${q.hint ? `<div class="gq-hint">${md(q.hint)}</div>` : ''}
+      <div class="gq-choices${choices.length > 3 ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
+        const on = a[q.id] === c.value;
+        return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
+      }).join('')}</div></div>`;
+  };
+  // ---------- 左右拉條（guide 的 type: "slider"）----------
+  // 兩邊各一個理由，值 -2～+2：負數同意左邊、正數同意右邊、0 兩邊差不多。可以點數字，也可以拖動
+  const SLIDER_VALS = [-2, -1, 0, 1, 2];
+  const sideOpt = side => cfg.options.find(o => o.id === side.option);
+  function sliderCaption(q, v) {
+    if (v == null) return '請點選數字';
+    if (v === 0) return '兩邊差不多';
+    const side = v < 0 ? q.left : q.right, o = sideOpt(side);
+    return `${Math.abs(v) === 2 ? '非常同意' : '有點同意'}${v < 0 ? '左邊' : '右邊'}${o ? `（傾向${o.short || o.name}）` : ''}`;
+  }
+  function sliderHtml(s, q, qs, i, v) {
+    const lc = sideOpt(q.left)?.color || '#1E88C8', rc = sideOpt(q.right)?.color || '#E08A00';
+    return `<div class="card gq gs" data-q="${esc(q.id)}" style="--lc:${esc(lc)};--rc:${esc(rc)}">
+      <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
+      <div class="gq-text">${md(q.text)}</div>
+      <div class="gs-sides"><div class="gs-side l${v < 0 ? ' on' : ''}"><div class="gs-tag">← 左邊</div>${md(q.left.text)}</div><div class="gs-side r${v > 0 ? ' on' : ''}"><div class="gs-tag">右邊 →</div>${md(q.right.text)}</div></div>
+      <div class="gs-bar" role="radiogroup" aria-label="比較同意哪一邊">
+        <div class="gs-track" aria-hidden="true"></div>
+        ${SLIDER_VALS.map(n => `<button type="button" class="gs-pt${v === n ? ' on' : ''}${n < 0 ? ' l' : n > 0 ? ' r' : ''}" role="radio" aria-checked="${v === n}" data-v="${n}" aria-label="${esc(sliderCaption(q, n))}"><span class="gs-dot"></span><span class="gs-num">${Math.abs(n)}</span></button>`).join('')}
+      </div>
+      <div class="gs-cap${v == null ? ' muted' : ''}">${esc(sliderCaption(q, v))}</div></div>`;
+  }
+  function bindSlider(s, q) {
+    const bar = app.querySelector('.gs-bar'), pts = [...bar.querySelectorAll('.gs-pt')];
+    const pick = v => {
+      if (ans(s.id)[q.id] === v) return;
+      ans(s.id)[q.id] = v; save();
+      pts.forEach(b => { const on = Number(b.dataset.v) === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      app.querySelector('.gs-side.l').classList.toggle('on', v < 0); app.querySelector('.gs-side.r').classList.toggle('on', v > 0);
+      const cap = app.querySelector('.gs-cap'); cap.textContent = sliderCaption(q, v); cap.classList.remove('muted');
+      app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
+    };
+    // 拖動：依手指位置換算成最近的格子
+    const at = e => { const r = bar.getBoundingClientRect(); return SLIDER_VALS[Math.min(4, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / 5))))]; };
+    // 放開手指（點選或拖完）後，停一下讓病人看到選了什麼，再自動跳下一題；再碰一次拉條就取消跳題
+    const advance = () => { const tok = ++advTok; setTimeout(() => { if (tok === advTok) goNext(); }, 700); };
+    bar.addEventListener('pointerdown', e => { advTok++; bar.setPointerCapture(e.pointerId); bar.dataset.drag = '1'; pick(at(e)); });
+    bar.addEventListener('pointermove', e => { if (bar.dataset.drag) pick(at(e)); });
+    bar.addEventListener('pointerup', () => { if (!bar.dataset.drag) return; delete bar.dataset.drag; advance(); });
+    bar.addEventListener('pointercancel', () => { delete bar.dataset.drag; });
+    pts.forEach(b => b.addEventListener('keydown', e => {
+      const cur = ans(s.id)[q.id] ?? 0;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = Math.min(2, Math.max(-2, cur + (e.key === 'ArrowLeft' ? -1 : 1))); pick(v); pts[v + 2].focus(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(Number(b.dataset.v)); advance(); }
+    }));
+  }
+
+  function bindGuide(s) {
+    const q = visibleQs(s)[gpos(s)], choices = q.choices || s.choices;
+    if (q.type === 'slider') return bindSlider(s, q);
+    app.querySelectorAll('.gq-btn').forEach(b => b.addEventListener('click', () => {
+      ans(s.id)[q.id] = choices.find(c => String(c.value) === b.dataset.v).value; save();
+      app.querySelectorAll('.gq-btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
+      const tok = ++advTok;
+      setTimeout(() => { if (tok === advTok) goNext(); }, 450);
+    }));
+  }
+
+  // ---------- 結果（result）：依 guide 的回答判斷 ----------
+  // 規則：沒有排除條件（exclude），且身體狀況（risk）分數達 riskAtLeast；或在意的事（prefer）符合 preferAtLeast 項以上、且沒有 preferUnless 的回答 → suitable
+  function computeResult(rs) {
+    const g = cfg.steps.find(x => x.id === rs.from); if (!g) return null;
+    autoFill(g);
+    const a = ans(g.id);
+    const { risk, prefer, exclude, score } = screenEval(g, rs, a);  // 沒問到的題目（onlyIf 不成立）不算
+    // preferUnless：{ "cost": "no" } 或拉條 { "cost": { "lte": -1 } }
+    const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
+    const blocked = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
+    // exclude：有排除條件就不列為適合，改由醫師評估
+    const excluded = exclude.length > 0;
+    const suitable = !excluded && (score >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1)));
+    return { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern: blocked };
+  }
+  const resultBox = (rs, r) => r.suitable ? rs.suitable : r.excluded && rs.excluded ? rs.excluded : rs.other;
+  function resultCard(rs, { staff = false } = {}) {
+    const r = computeResult(rs); if (!r) return '';
+    const box = resultBox(rs, r);
+    const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
+    const reasons = r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
+    return `<div class="card res ${r.suitable ? 'yes' : 'no'}" style="--c:${esc(color)}">
+      <div class="res-icon" aria-hidden="true">${ico(box.icon)}</div>
+      ${staff ? `<div class="res-staff">病人端結果${r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : ''}</div>` : ''}
+      <div class="res-title">${md(box.title)}</div>${box.subtitle ? `<div class="res-sub">${md(box.subtitle)}</div>` : ''}
+      ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(q.short || q.text)}</span>`).join('')}</div>` : ''}
+      ${staff ? '' : `<p>${md(box.text || '')}</p>`}
+      ${r.costConcern && rs.costNote ? `<div class="callout warn" style="text-align:left">${md(rs.costNote)}</div>` : ''}
+      ${staff || !box.next ? '' : `<div class="res-next">${md(box.next)}</div>`}</div>`;
+  }
+  R.result = s => resultCard(s) + ((s.more || []).length ? `<h2 class="more-title">${md(s.moreTitle || '想多了解')}</h2>` + s.more.map(id => {
+    const ref = cfg.steps.find(x => x.id === id); if (!ref || !R[ref.type]) return '';
+    return `<details class="card more"><summary>${md(ref.title)}</summary><div class="more-body">${ref.intro ? `<p class="intro">${md(ref.intro)}</p>` : ''}${R[ref.type](ref)}</div></details>`;
+  }).join('') : '');
+
+  // 醫護端：病人在 guide 的每一題回答
+  function guideAnswersHtml(g, a, title) {
+    const rows = g.questions.filter(q => a[q.id] != null).map(q => {
+      if (q.type === 'slider') {
+        const v = a[q.id], txt = v === 0 ? '兩邊差不多' : `${Math.abs(v) === 2 ? '非常' : '有點'}同意：${md(v < 0 ? q.left.text : q.right.text)}`;
+        return `<div class="sum-row${q.prefer && v >= 1 ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}</div><div class="v">${txt}<small class="slv">（${v > 0 ? '+' : ''}${v}）</small></div></div>`;
+      }
+      const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
+      const hot = q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
+      const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
+      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}）</small>` : ''}</div><div class="v">${c ? `${ico(c.icon)} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
+    });
+    return rows.length ? `<div class="card"><h3 class="group-title">${md(title || g.title)}</h3>${rows.join('')}</div>` : '';
+  }
+
+  R.summary = s => {
+    const hasSurvey = cfg.steps.some(x => x.audience === 'survey');
+    if (STAFF && state.saved) return `<div class="card receipt"><div style="font-size:3rem">✅</div><p>討論結果已儲存。</p>${summaryRows()}</div>
+      ${hasSurvey ? (patientRecord.survey_at ? '<div class="callout info">這位病人已經填寫過滿意度。</div>' : surveyBox('請病人填寫滿意度', '病人手機上送出後的畫面，現在會出現「填寫滿意度」按鈕；也可以請病人掃描 QR Code，或把這台裝置交給病人填寫（約 1 分鐘）。填完後，醫護清單會馬上收到。')) : ''}
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><a class="btn ghost" href="/staff" style="text-decoration:none">回到病人清單</a></div>`;
+    if (state.receipt) {
+      const tips = s.afterSubmitTips;
+      return `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>
+        ${surveyArea(s)}
+        ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
+        <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫</button></div>`;
+    }
+    return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
+  };
+  const surveyBox = (title, text) => `<div class="card survey-box"><h2>${esc(title)}</h2><p>${esc(text)}</p>
+    <div id="surveyQr" class="qr"></div><a class="btn primary cta" href="${esc(surveyUrl(staffId))}">📝 在這台裝置填寫滿意度</a></div>`;
+
+  // 病人端送出後：每 10 秒問一次，醫護儲存討論結果後才出現「填寫滿意度」按鈕
+  let surveyPoll = null;
+  function watchDiscussed() {
+    if (surveyPoll || !state.responseId || state.surveyState === 'filled') return;
+    const check = async () => {
+      try {
+        const j = await fetch(`/api/survey/${encodeURIComponent(state.responseId)}`).then(r => r.ok ? r.json() : null);
+        if (!j) return;
+        const next = j.done ? 'filled' : j.discussed ? 'open' : 'wait';
+        if (next !== state.surveyState) {
+          state.surveyState = next; save();
+          if (steps[state.idx].type === 'summary' && state.receipt) render();
+          if (next === 'open') try { navigator.vibrate?.(300); } catch (e) {}
+        }
+        if (next === 'filled') { clearInterval(surveyPoll); surveyPoll = null; }
+      } catch (e) {}
+    };
+    check(); surveyPoll = setInterval(check, 10000);
+  }
+  function surveyArea(s) {
+    if (!cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';
+    if (state.surveyState === 'filled') return '<div class="callout info no-print">滿意度已經填寫完成，謝謝您！</div>';
+    if (state.surveyState === 'open') return `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>`;
+    return `<div class="card wait-box no-print"><div class="wait-dot" aria-hidden="true"></div><div><b>${md(s.surveyWait || '請等待醫護人員和您討論')}</b>
+      <div class="intro" style="margin:4px 0 0">${md(s.surveyWaitNote || '討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。')}</div></div></div>`;
+  }
+
+  function summaryRows() {
+    const rows = [];
+    for (const s of steps) {
+      if (s.type === 'checklist') { const { n, r } = checklistResult(s); rows.push([s.nav || s.title, `勾選 ${n} 項${r ? `（${r.title}）` : ''}`]); }
+      if (s.type === 'quiz') { const a = ans(s.id); rows.push([s.nav || s.title, `答對 ${s.questions.filter(q => a[q.id] === q.answer).length} / ${s.questions.length} 題`]); }
+      if (s.type === 'decision') rows.push([STAFF ? '共同決定' : '我的選擇', ans(s.id).choice ? optName(ans(s.id).choice, s) : '（尚未選擇）']);
+      if (s.type === 'result') { const r = computeResult(s); if (r) rows.push(['建議結果', resultBox(s, r).title]); }
+      if (s.type === 'form' && !STAFF) { const f = s.fields.find(x => x.mask === 'name'); if (f && ans(s.id)[f.id]) rows.push([f.label, ans(s.id)[f.id]]); }
+    }
+    return rows.map(([k, v]) => `<div class="sum-row"><div class="k">${md(k)}</div><div class="v">${md(v)}</div></div>`).join('');
+  }
+
+  R.surveyThanks = () => `<div class="card receipt"><div style="font-size:3.4rem">${state.surveyDone === 'notyet' ? '⏳' : '🙏'}</div>
+    <p class="big">${state.surveyDone === 'notyet' ? '請先和醫護人員討論，討論完再填寫滿意度。' : state.surveyDone === 'already' ? '這份滿意度已經填寫過了，謝謝您！' : md(cfg.survey?.thanks || '謝謝您的回饋！')}</p>
+    ${surveyRec?.receipt ? `<div>回條編號</div><div class="code">${esc(surveyRec.receipt)}</div>` : ''}</div>`;
+
+  // ---------- 驗證 ----------
+  function validate(s) {
+    const missing = [];
+    const a = ans(s.id);
+    const empty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
+    const badFormat = [];
+    if (s.type === 'form') s.fields.forEach(f => {
+      if (f.type === 'consent') { if (f.required && a[f.id] !== true) missing.push(f.id); return; }
+      if (f.required && empty(a[f.id])) missing.push(f.id);
+      else if (f.type === 'number' && typeof a[f.id] === 'number' && ((f.min != null && a[f.id] < f.min) || (f.max != null && a[f.id] > f.max))) { missing.push(f.id); badFormat.push(`「${plain(f.label)}」請填 ${f.min ?? ''}～${f.max ?? ''} 之間的數字`); }
+      else if (f.type === 'calendar' && !empty(a[f.id]) && String(a[f.id]) < todayIso()) { a[f.id] = ''; missing.push(f.id); badFormat.push(`「${plain(f.label)}」已經過了，請重新選日期`); }
+      else if (f.pattern && !empty(a[f.id]) && !new RegExp(f.pattern).test(String(a[f.id]))) { missing.push(f.id); badFormat.push(f.patternMsg || `「${f.label}」格式不正確`); }
+    });
+    if (s.type === 'quiz') s.questions.forEach(q => { if (!a[q.id]) missing.push(q.id); });
+    if (s.type === 'guide') { const q = visibleQs(s)[gpos(s)]; if (q && a[q.id] == null) missing.push(q.id); }
+    if (s.type === 'preference') s.items.forEach(it => { if (!a[it.id]) missing.push(it.id); });
+    if (s.type === 'decision') {
+      if (!a.choice) missing.push('choice');
+      (s.readiness?.items || []).forEach(it => { if (!a.readiness?.[it.id]) missing.push(it.id); });
+    }
+    app.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
+    missing.forEach(id => app.querySelector(`[data-field="${id}"], [data-q="${id}"]`)?.classList.add('invalid'));
+    if (missing.length) {
+      const first = app.querySelector('.invalid');
+      first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const consentMissing = s.type === 'form' && s.fields.some(f => f.type === 'consent' && missing.includes(f.id));
+      showErr(consentMissing ? '請先勾選「我同意」' : badFormat.length ? badFormat.join('；') : s.type === 'guide' ? '請點選一個答案' : s.type === 'form' ? `請填寫：${missing.map(id => plain(s.fields.find(f => f.id === id)?.label || id)).join('、')}（紅框處）` : `還有 ${missing.length} 題沒有回答（紅框處）`);
+    }
+    return !missing.length;
+  }
+  function showErr(msg) {
+    let e = $('#stepErr'); if (!e) { e = document.createElement('p'); e.id = 'stepErr'; e.className = 'err'; app.appendChild(e); }
+    e.textContent = msg;
+  }
+
+  // ---------- 畫面 ----------
+  function render() {
+    stopSpeak();
+    advTok++;
+    const footer = document.querySelector('.footer-nav');
+    if (SURVEY && state.surveyDone) {
+      app.innerHTML = R.surveyThanks(); footer.hidden = true;
+      $('#progress').style.width = '100%'; $('#stepnav').textContent = '完成'; window.scrollTo(0, 0); return;
+    }
+    const s = steps[state.idx];
+    const html = R[s.type] ? R[s.type](s) : `<p>未知的頁面類型：${esc(s.type)}</p>`;
+    const hero = state.idx === 0 && !STAFF && !SURVEY ? `<div class="card hero"><div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(cfg.title)}</div>${cfg.estimatedMinutes ? `<div class="hero-min">⏱ 大約 ${cfg.estimatedMinutes} 分鐘</div>` : ''}</div>` : '';
+    // guide 的標題與說明在題目卡片裡；其他頁面照常顯示標題
+    const noHead = s.type === 'guide' || (s.type === 'summary' && (state.receipt || state.saved));  // 送出後不再顯示「按確認送出」的說明
+    app.innerHTML = hero + (noHead ? '' : `<h1 class="step-title">${md(s.title)}</h1>${s.intro ? `<p class="intro">${md(s.intro)}</p>` : ''}`) + html;
+    ({ form: bindForm, checklist: bindChecklist, quiz: bindQuiz, preference: bindPreference, decision: bindDecision, guide: bindGuide })[s.type]?.(s);
+    const sub = s.type === 'guide' ? gpos(s) / Math.max(visibleQs(s).length, 1) : 0;
+    $('#progress').style.width = `${Math.min((state.idx + sub) / Math.max(steps.length - 1, 1), 1) * 100}%`;
+    $('#stepnav').textContent = `第 ${state.idx + 1} / ${steps.length} 步　${s.nav || ''}`;
+    const last = state.idx === steps.length - 1;
+    const moreQs = s.type === 'guide' && gpos(s) < visibleQs(s).length - 1;
+    $('#btnNext').textContent = last ? (STAFF ? '儲存討論結果' : SURVEY ? '送出' : '確認送出') : state.idx === 0 && !STAFF && !SURVEY ? '開始' : moreQs ? '下一題' : '下一步';
+    $('#btnNext').disabled = false;
+    footer.hidden = !!(state.receipt || state.saved);
+    $('#btnPrev').style.visibility = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'hidden' : 'visible';
+    $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
+    if (STAFF) drawSurveyQr();
+    $('#btnDelete')?.addEventListener('click', () => { $('#delConfirm').hidden = false; $('#btnDelete').hidden = true; });
+    $('#btnDeleteNo')?.addEventListener('click', () => { $('#delConfirm').hidden = true; $('#btnDelete').hidden = false; });
+    $('#btnDeleteYes')?.addEventListener('click', deleteRecord);
+    if (!STAFF && !SURVEY && state.receipt) watchDiscussed();
+    window.scrollTo(0, 0);
+  }
+
+  async function deleteRecord() {
+    const yes = $('#btnDeleteYes'); yes.disabled = true; yes.textContent = '刪除中…';
+    try {
+      const r = await fetch(`/api/staff/responses/${staffId}`, { method: 'DELETE' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || '刪除失敗');
+      clear(); stopSpeak();
+      app.innerHTML = `<div class="card receipt"><div style="font-size:3rem">🗑</div><p class="big">已刪除這筆資料。</p><a class="btn ghost" href="/staff" style="text-decoration:none;display:inline-block">回到病人清單</a></div>`;
+      document.querySelector('.footer-nav').hidden = true;
+    } catch (e) { $('#delErr').innerHTML = `<p class="err">刪除失敗：${esc(e.message)}</p>`; yes.disabled = false; yes.textContent = '確定刪除'; }
+  }
+
+  // 醫護儲存後：產生滿意度 QR Code（試用版、預覽不顯示）
+  function drawSurveyQr() {
+    const box = $('#surveyQr'); if (!box) return;
+    if (window.SDM_NO_QR) { box.innerHTML = '<p class="intro">（試用版不產生 QR Code，請用下面的按鈕在這台裝置填寫，或請病人回到自己手機上送出後的畫面，按「填寫滿意度」。）</p>'; return; }
+    const draw = () => {
+      try {
+        const url = (patientRecord.public_url || location.origin) + surveyUrl(staffId);
+        const q = qrcode(0, 'M'); q.addData(url); q.make();
+        box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 4, scalable: true }) + `<div class="intro" style="word-break:break-all;font-size:.8rem">${esc(url)}</div>`;
+      } catch (e) { box.innerHTML = ''; }
+    };
+    if (window.qrcode) return draw();
+    const sc = document.createElement('script'); sc.src = '/static/vendor/qrcode.js'; sc.onload = draw; document.head.appendChild(sc);
+  }
+
+  async function submit() {
+    const btn = $('#btnNext'); btn.disabled = true; btn.textContent = STAFF ? '儲存中…' : '送出中…';
+    if (STAFF) {
+      try {
+        const staffAnswers = Object.fromEntries(cfg.steps.filter(x => x.audience === 'staff').map(x => [x.id, state.answers[x.id] || {}]));
+        const r = await fetch(`/api/staff/responses/${staffId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: staffAnswers }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || '儲存失敗');
+        state.saved = true; clear(); render();
+      } catch (e) {
+        $('#submitErr').innerHTML = `<p class="err">儲存失敗：${esc(e.message)}，請再按一次。</p>`;
+        btn.disabled = false; btn.textContent = '儲存討論結果';
+      }
+      return;
+    }
+    if (SURVEY) {
+      try {
+        const sv = Object.fromEntries(cfg.steps.filter(x => x.audience === 'survey').map(x => [x.id, state.answers[x.id] || {}]));
+        const r = await fetch(`/api/survey/${surveyId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: sv }) });
+        const j = await r.json();
+        if (r.status === 409) state.surveyDone = j.notDiscussed ? 'notyet' : 'already';
+        else if (!r.ok) throw new Error(j.error || '送出失敗');
+        else state.surveyDone = true;
+        clear(); render();
+      } catch (e) {
+        showErr(`送出失敗，請確認網路後再按一次，或請醫護人員協助。（${e.message}）`);
+        btn.disabled = false; btn.textContent = '送出';
+      }
+      return;
+    }
+    try {
+      const r = await fetch('/api/responses', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ moduleId, answers: state.answers, startedAt: state.startedAt, source })
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || '送出失敗');
+      state.receipt = j.receipt; state.responseId = j.id || null;
+      save();  // 保留送出後的畫面（手機螢幕關掉再打開，仍可按「填寫滿意度」）；關閉分頁或按「重新填寫」才清除
+      render();
+    } catch (e) {
+      $('#submitErr').innerHTML = `<p class="err">送出失敗，請確認網路後再按一次，或請醫護人員協助。（${esc(e.message)}）</p>`;
+      btn.disabled = false; btn.textContent = '確認送出';
+    }
+  }
+
+  function goPrev() {
+    advTok++;
+    const s = steps[state.idx];
+    if (s.type === 'guide' && gpos(s) > 0) { setGpos(s, gpos(s) - 1); save(); return render(); }
+    if (state.idx === 0) return;
+    state.idx--;
+    const p = steps[state.idx];
+    if (p.type === 'guide') { autoFill(p); setGpos(p, visibleQs(p).length - 1); }
+    save(); render();
+  }
+  function goNext() {
+    advTok++;
+    const s = steps[state.idx];
+    if (s.type === 'guide') {
+      if (!validate(s)) return;
+      if (gpos(s) < visibleQs(s).length - 1) { setGpos(s, gpos(s) + 1); save(); return render(); }
+    }
+    if (state.idx === steps.length - 1) { if ((SURVEY || !STAFF) && !validate(s)) return; return submit(); }
+    if (!validate(s)) return;
+    state.idx++;
+    const n = steps[state.idx];
+    if (n.type === 'guide') setGpos(n, 0);
+    save(); render();
+  }
+  $('#btnPrev').onclick = goPrev;
+  $('#btnNext').onclick = goNext;
+
+  // ---------- 啟動 ----------
+  const getJson = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r));
+  const boot = STAFF
+    ? getJson(`/api/staff/responses/${staffId}`).then(rec => { patientRecord = rec; moduleId = rec.module_id; return getJson(`/api/modules/${encodeURIComponent(moduleId)}`); })
+    : SURVEY
+      ? getJson(`/api/survey/${surveyId}`).then(rec => { surveyRec = rec; moduleId = rec.module_id; return getJson(`/api/modules/${encodeURIComponent(moduleId)}`); })
+      : getJson(`/api/modules/${encodeURIComponent(moduleId)}`);
+  boot.then(c => {
+    cfg = c;
+    if (STAFF) {
+      state.answers = patientRecord.answers;
+      const done = (c.steps.find(x => x.type === 'summary') || {});
+      steps = [{ id: '_patient', type: 'patientInfo', nav: '病人資料', title: '病人填寫的內容', intro: '請先看過病人端的結果和回答，再帶病人進行下面的討論。' },
+        ...c.steps.filter(x => x.audience === 'staff'),
+        { ...done, id: '_done', title: '確認並儲存討論結果', intro: '請確認共同決定與討論內容，按「儲存討論結果」完成這次醫病共享決策。' }];
+    } else if (SURVEY) {
+      steps = c.steps.filter(x => x.audience === 'survey');
+      if (surveyRec.done) state.surveyDone = 'already';
+      else if (surveyRec.discussed === false) state.surveyDone = 'notyet';
+    } else steps = c.steps.filter(x => !x.audience);
+    const modeName = STAFF ? '醫護討論' : SURVEY ? (c.survey?.title || '滿意度調查') : '醫病共享決策';
+    document.title = `${c.title}｜${modeName}`;
+    // 頁首標題：醫院名稱已在 logo 裡，這裡只放「部門＋醫病共享決策」，字體為楷書（sdm.css 的 SDM Title Kai）
+    const orgText = `${c.department || ''} ${modeName}`.trim();
+    $('#org').innerHTML = `<b>${esc(orgText)}</b>`;
+
+    if (c.logo) { $('#logo').src = /^(data:|https?:)/.test(c.logo) ? c.logo : `/modules/${moduleId}/assets/${c.logo}`; $('#logo').alt = c.hospital || ''; $('#logo').hidden = false; }
+    $('#draft').hidden = !c.draft;
+    if (c.headerColor) {  // 頁首改成醫院色（深色底配白字）
+      document.documentElement.style.setProperty('--header-bg', c.headerColor);
+      document.documentElement.style.setProperty('--header-ink', '#fff');
+      document.querySelector('.brandbar').classList.add('dark');
+    }
+    const saved = load();
+    if (saved && !saved.saved && !saved.surveyDone && saved.idx < steps.length) state = saved;
+    // 滿意度：還沒討論時，每 10 秒確認一次，討論完自動進入題目
+    if (SURVEY && state.surveyDone === 'notyet') {
+      const t = setInterval(async () => {
+        try { const j = await fetch(`/api/survey/${surveyId}`).then(r => r.json()); if (j.discussed) { clearInterval(t); state.surveyDone = j.done ? 'already' : false; render(); } } catch (e) {}
+      }, 10000);
+    }
+    render();
+  }).catch(() => { app.innerHTML = STAFF ? '<p class="err">找不到這筆填寫資料，或沒有權限。請回到 <a href="/staff">病人清單</a>。</p>' : SURVEY ? '<p class="err">找不到這份滿意度調查，請洽醫護人員。</p>' : '<p class="err">找不到這份決策輔助工具，請洽醫護人員。</p>'; document.querySelector('.footer-nav').hidden = true; });
+})();
+</script>
+</body>
+</html>

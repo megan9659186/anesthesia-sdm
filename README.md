@@ -158,3 +158,8 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 - `data/sdm.db` 請納入備份，並限制檔案存取權限
 - 平板共用時：病人端進度只存在瀏覽器分頁內（關閉分頁即清除），送出後畫面有「重新填寫」
 - 若不需要某些個資欄位，直接從 config.json 刪除該欄位即可
+
+## GitHub Pages（病人試填網址）
+`docs/index.html` 是病人端預覽（送出不會存檔），開啟 GitHub Pages 後網址為 https://megan9659186.github.io/anesthesia-sdm/ 。
+- 開啟方式：專案設為公開 → Settings → Pages → Source 選 **Deploy from a branch**，Branch 選 `main`、資料夾選 `/docs` → Save。
+- 修改內容後更新：`python3 tools/build-preview.py remimazolam && cp preview-remimazolam.html docs/index.html`，再 commit 推送。
