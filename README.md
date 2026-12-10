@@ -91,7 +91,7 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 | type | 用途 | 後台自動統計 |
 |---|---|---|
 | `content` | 衛教內容（文字、清單、提醒框、表格、流程、圖片、影片、文獻） | — |
-| `form` | 填答欄位：`text` `tel` `number` `ymd`（年／月／日選單，存成 YYYY-MM-DD）`monthday`（月／日選單）`date` `textarea` `radio` `checkbox` `scale`（1–5 分） | 單選/複選分布、量表平均 |
+| `form` | 填答欄位：`text` `tel` `number` `ymd`（年／月／日選單，存成 YYYY-MM-DD）`calendar`（月曆點選，只顯示今天以後的日期，`maxMonths` 可往後翻幾個月，預設 6；存成 YYYY-MM-DD）`monthday`（月／日選單）`date` `textarea` `radio` `checkbox` `scale`（1–5 分） | 單選/複選分布、量表平均 |
 | `checklist` | 勾選清單，可設門檻 `threshold`（例如 ≥3 項為高風險） | 各項勾選率、達門檻比例 |
 | `options` | 選項介紹卡（內容取自最上方 `options`） | — |
 | `compare` | 選項比較表（`better` 標出較佳者，手機上自動變卡片） | — |

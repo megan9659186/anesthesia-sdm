@@ -96,6 +96,39 @@
     }).join('')}</div>`;
   }
 
+  // ---------- 月曆（calendar 欄位）：過去的日期不顯示，可往後翻 maxMonths 個月（預設 6）----------
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoOf = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const todayIso = () => isoOf(new Date());
+  const calView = {};  // 各欄位目前顯示的月份 { y, m }（m 為 0–11）
+  function calHtml(f, v) {
+    const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const maxM = f.maxMonths ?? 6;
+    if (!calView[f.id]) {
+      const sel = /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= isoOf(t0) ? v.split('-').map(Number) : null;
+      calView[f.id] = sel ? { y: sel[0], m: sel[1] - 1 } : { y: t0.getFullYear(), m: t0.getMonth() };
+    }
+    const { y, m } = calView[f.id];
+    const off = (y - t0.getFullYear()) * 12 + (m - t0.getMonth());
+    const last = new Date(t0.getFullYear(), t0.getMonth() + maxM + 1, 0);  // 可選的最後一天
+    const first = new Date(y, m, 1).getDay(), dim = new Date(y, m + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push('<span class="cal-x"></span>');
+    for (let d = 1; d <= dim; d++) {
+      const dt = new Date(y, m, d), iso = isoOf(dt);
+      if (dt < t0 || dt > last) { cells.push('<span class="cal-x"></span>'); continue; }  // 過去的日期不顯示
+      const today = dt.getTime() === t0.getTime();
+      cells.push(`<button type="button" class="cal-d${iso === v ? ' on' : ''}${today ? ' today' : ''}${dt.getDay() % 6 === 0 ? ' we' : ''}" data-date="${iso}" aria-label="${y}年${m + 1}月${d}日${today ? '（今天）' : ''}" aria-pressed="${iso === v}"><span>${d}</span>${today ? '<small>今天</small>' : ''}</button>`);
+    }
+    const wk = '日一二三四五六';
+    const picked = v && v >= isoOf(t0) ? (() => { const [a, b, c] = v.split('-').map(Number); return `${a} 年 ${b} 月 ${c} 日（星期${wk[new Date(a, b - 1, c).getDay()]}）`; })() : '';
+    return `<div class="cal-head"><button type="button" class="cal-nav" data-nav="-1"${off <= 0 ? ' disabled' : ''} aria-label="上個月">‹</button>
+      <div class="cal-title">${y} 年 ${m + 1} 月</div>
+      <button type="button" class="cal-nav" data-nav="1"${off >= maxM ? ' disabled' : ''} aria-label="下個月">›</button></div>
+      <div class="cal-grid no-speak">${[...wk].map((w, i) => `<span class="cal-w${i % 6 === 0 ? ' we' : ''}">${w}</span>`).join('')}${cells.join('')}</div>
+      <div class="cal-picked">${picked ? `已選：<b>${picked}</b>` : '請點選上面的日期'}</div>`;
+  }
+
   R.form = s => {
     const a = ans(s.id);
     return `<div class="card">${s.fields.map(f => {
@@ -130,6 +163,7 @@
                  <select name="${esc(f.id)}" data-part="m" aria-label="月"><option value="">－</option>${Array.from({ length: 12 }, (_, i) => opt(i + 1, mm)).join('')}</select><span>月</span>
                  <select name="${esc(f.id)}" data-part="d" aria-label="日"><option value="">－</option>${Array.from({ length: dim }, (_, i) => opt(i + 1, dd)).join('')}</select><span>日</span></div>`;
       }
+      else if (f.type === 'calendar') input = `<div class="cal" data-cal="${esc(f.id)}">${calHtml(f, v)}</div>`;  // 月曆點選日期，只顯示今天以後；值存成 YYYY-MM-DD
       else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
       else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
       // 數字欄位可設 unknownLabel：多一個「不知道」按鈕，按下後存成 "unknown"
@@ -138,12 +172,23 @@
         input = input.replace(`value="unknown"`, 'value=""').replace(' autocomplete="off">', ` autocomplete="off"${unk ? ' disabled' : ''}>`)
           + `<div class="unk-btn"><label class="choice"><input type="checkbox" name="${esc(f.id)}" data-unk="1"${unk ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.unknownLabel)}</span></label></div>`;
       }
-      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'consent'].includes(f.type);
+      const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'calendar', 'consent'].includes(f.type);
       return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
     }).join('')}</div>`;
   };
   function bindForm(s) {
     const a = ans(s.id);
+    app.querySelectorAll('.cal[data-cal]').forEach(box => {
+      const f = s.fields.find(x => x.id === box.dataset.cal); if (!f) return;
+      box.addEventListener('click', e => {
+        const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-date]');
+        if (nav && !nav.disabled) { const v = calView[f.id], d = new Date(v.y, v.m + Number(nav.dataset.nav), 1); calView[f.id] = { y: d.getFullYear(), m: d.getMonth() }; }
+        else if (day) { a[f.id] = day.dataset.date; box.closest('.field').classList.remove('invalid'); save(); }
+        else return;
+        box.innerHTML = calHtml(f, a[f.id]);
+        (box.querySelector(day ? '.cal-d.on' : `[data-nav="${nav?.dataset.nav}"]`) || box.querySelector('.cal-nav:not([disabled])'))?.focus();
+      });
+    });
     app.querySelectorAll('input, textarea, select').forEach(el => {
       const f = s.fields.find(x => x.id === el.name); if (!f) return;
       el.addEventListener(['radio', 'checkbox', 'select-one'].includes(el.type) ? 'change' : 'input', () => {
@@ -221,7 +266,7 @@
       }
       if (s.type === 'form') {
         const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
-        const val = f => { const v = a[f.id]; if (v === 'unknown' && f.unknownLabel) return f.unknownLabel; if (f.type === 'ymd') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
+        const val = f => { const v = a[f.id]; if (v === 'unknown' && f.unknownLabel) return f.unknownLabel; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
         const ask = filled.filter(f => f.type === 'textarea');
         if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
         const rest = filled.filter(f => f.type !== 'textarea');
@@ -573,6 +618,7 @@
       if (f.type === 'consent') { if (f.required && a[f.id] !== true) missing.push(f.id); return; }
       if (f.required && empty(a[f.id])) missing.push(f.id);
       else if (f.type === 'number' && typeof a[f.id] === 'number' && ((f.min != null && a[f.id] < f.min) || (f.max != null && a[f.id] > f.max))) { missing.push(f.id); badFormat.push(`「${plain(f.label)}」請填 ${f.min ?? ''}～${f.max ?? ''} 之間的數字`); }
+      else if (f.type === 'calendar' && !empty(a[f.id]) && String(a[f.id]) < todayIso()) { a[f.id] = ''; missing.push(f.id); badFormat.push(`「${plain(f.label)}」已經過了，請重新選日期`); }
       else if (f.pattern && !empty(a[f.id]) && !new RegExp(f.pattern).test(String(a[f.id]))) { missing.push(f.id); badFormat.push(f.patternMsg || `「${f.label}」格式不正確`); }
     });
     if (s.type === 'quiz') s.questions.forEach(q => { if (!a[q.id]) missing.push(q.id); });
