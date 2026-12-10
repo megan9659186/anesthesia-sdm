@@ -176,11 +176,11 @@
       else if (f.type === 'calendar') input = `<div class="cal" data-cal="${esc(f.id)}">${calHtml(f, v)}</div>`;  // 月曆點選日期，只顯示今天以後；值存成 YYYY-MM-DD
       else if (f.type === 'textarea') input = `<textarea id="f_${esc(f.id)}" name="${esc(f.id)}" placeholder="${esc(f.placeholder || '')}">${esc(v || '')}</textarea>`;
       else input = `<input id="f_${esc(f.id)}" name="${esc(f.id)}" type="${esc(f.type || 'text')}" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"${f.min != null ? ` min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}"` : ''}${f.type === 'number' ? ' inputmode="numeric"' : ''}${f.inputmode ? ` inputmode="${esc(f.inputmode)}"` : ''}${f.maxlength ? ` maxlength="${Number(f.maxlength)}"` : ''} autocomplete="off">`;
-      // 數字欄位可設 unknownLabel：多一個「不知道」按鈕，按下後存成 "unknown"
+      // 數字欄位可設 unknownLabel：多一個「不知道」按鈕，按下後存成 "unknown"；unknownAlso 列出的欄位（例如身高）一起設成不確定
+      if (f.type === 'number' && v === 'unknown') input = input.replace(`value="unknown"`, 'value=""').replace(' autocomplete="off">', ' autocomplete="off" disabled>');
       if (f.type === 'number' && f.unknownLabel) {
         const unk = v === 'unknown';
-        input = input.replace(`value="unknown"`, 'value=""').replace(' autocomplete="off">', ` autocomplete="off"${unk ? ' disabled' : ''}>`)
-          + `<div class="unk-btn"><label class="choice"><input type="checkbox" name="${esc(f.id)}" data-unk="1"${unk ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.unknownLabel)}</span></label></div>`;
+        input += `<div class="unk-btn"><label class="choice"><input type="checkbox" name="${esc(f.id)}" data-unk="1"${unk ? ' checked' : ''}><span class="check-mark"></span><span>${md(f.unknownLabel)}</span></label></div>`;
       }
       const isGroup = ['radio', 'checkbox', 'scale', 'monthday', 'ymd', 'calendar', 'consent'].includes(f.type);
       return `<div class="field" data-field="${esc(f.id)}">${isGroup ? `<div class="flabel">${lab}</div>` : `<label for="f_${esc(f.id)}">${lab}</label>`}${f.help ? `<div class="intro">${md(f.help)}</div>` : ''}${input}</div>`;
@@ -224,7 +224,10 @@
         else if (f.type === 'scale') a[f.id] = Number(el.value);
         else if (f.type === 'number' && el.dataset.unk) {
           const box = app.querySelector(`input[type="number"][name="${f.id}"]`);
-          a[f.id] = el.checked ? 'unknown' : undefined; box.disabled = el.checked; if (el.checked) box.value = '';
+          for (const id of [f.id, ...(f.unknownAlso || [])]) {
+            const b = app.querySelector(`input[type="number"][name="${id}"]`);
+            a[id] = el.checked ? 'unknown' : undefined; if (b) { b.disabled = el.checked; b.value = ''; b.closest('.field')?.classList.remove('invalid'); }
+          }
         }
         else if (f.type === 'number') a[f.id] = el.value === '' ? undefined : Number(el.value);
         else a[f.id] = el.value.trim();
@@ -276,7 +279,7 @@
       }
       if (s.type === 'form') {
         const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
-        const val = f => { const v = a[f.id]; if (v === 'unknown' && f.unknownLabel) return f.unknownLabel; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
+        const val = f => { const v = a[f.id]; if (v === 'unknown') return '不確定'; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
         const ask = filled.filter(f => f.type === 'textarea');
         if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
         const rest = filled.filter(f => f.type !== 'textarea');
