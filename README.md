@@ -153,7 +153,7 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 |---|---|
 | `python3 tools/build-preview.py remimazolam` | 病人端單檔預覽（送出不存檔） |
 | `python3 tools/build-staff-preview.py remimazolam` | 醫護討論頁單檔預覽（範例病人） |
-| `python3 tools/build-trial.py remimazolam` | 試用版：病人端＋醫護討論頁合一。登入且有權限時存在 claude.ai 共享資料庫；沒有帳號或沒有寫入權限時改為本機示範模式（資料只存在該裝置的瀏覽器）。只供試用流程，請用假資料 |
+| `python3 tools/build-trial.py all` | 試用版：所有主題的病人端（網址 `#p-<主題>`）＋共用的醫護討論頁（上方下拉選單切換主題）。也可指定主題，例如 `remimazolam,sglt2i`。登入且有權限時存在 claude.ai 共享資料庫；沒有帳號或沒有寫入權限時改為本機示範模式（資料只存在該裝置的瀏覽器）。只供試用流程，請用假資料 |
 
 試用版沒有後台，所以醫護討論頁（點進病人後）最上方有「🗑 刪除這筆資料」，按下後在頁面上再按一次「確定刪除」（不用瀏覽器跳出視窗，因為 claude.ai 預覽頁會擋掉）。正式版的刪除請由後台 `/admin` 操作（只有後台帳號可刪，並留下操作紀錄）。
 

@@ -1,15 +1,25 @@
 # 產生「試用版」單檔網頁：病人端＋醫護討論頁合在一起，資料存在 claude.ai 預覽頁的共享資料庫（db 能力）。
 # 只供科內試用流程，請勿輸入真實病人資料。正式使用請架在醫院伺服器（server.js）。
-# 用法：python3 tools/build-trial.py remimazolam 輸出檔.html
+# 用法：python3 tools/build-trial.py remimazolam,sglt2i 輸出檔.html
+#   多個主題用逗號分隔：醫護討論頁上方的下拉選單可切換主題；病人端網址 #p-<主題>（不寫則為第一個主題）
+#   寫 all 代表 modules/ 底下所有上線中的主題（enabled 為 true、資料夾名稱不以底線開頭）
 import sys, json, base64, pathlib, mimetypes, re
 root = pathlib.Path(__file__).resolve().parent.parent
-mid = sys.argv[1] if len(sys.argv) > 1 else 'remimazolam'
-out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else root / f'trial-{mid}.html'
+arg = sys.argv[1] if len(sys.argv) > 1 else 'all'
+if arg == 'all':
+    mids = sorted(d.name for d in (root/'modules').iterdir() if d.is_dir() and not d.name.startswith('_') and (d/'config.json').exists() and json.loads((d/'config.json').read_text('utf8')).get('enabled', True))
+    mids.sort(key=lambda m: m != 'remimazolam')  # 第一個主題是預設的病人端
+else:
+    mids = arg.split(',')
+out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else root / f'trial-{"-".join(mids)}.html'
 
-cfg = json.loads((root/'modules'/mid/'config.json').read_text('utf8')); cfg['id'] = mid
-if cfg.get('logo'):
-    p = root/'modules'/mid/'assets'/cfg['logo']
-    cfg['logo'] = f"data:{mimetypes.guess_type(p.name)[0]};base64," + base64.b64encode(p.read_bytes()).decode()
+def load_cfg(mid):
+    cfg = json.loads((root/'modules'/mid/'config.json').read_text('utf8')); cfg['id'] = mid
+    if cfg.get('logo'):
+        p = root/'modules'/mid/'assets'/cfg['logo']
+        cfg['logo'] = f"data:{mimetypes.guess_type(p.name)[0]};base64," + base64.b64encode(p.read_bytes()).decode()
+    return cfg
+cfgs = {m: load_cfg(m) for m in mids}
 
 def body_and_style(name):
     h = (root/'public'/name).read_text('utf8')
@@ -23,12 +33,12 @@ font = 'data:font/woff2;base64,' + base64.b64encode((root/'public'/'fonts'/'titl
 sdm_css = (root/'public'/'sdm.css').read_text('utf8').replace('/static/fonts/title-kai.woff2', font)
 sdm_js = (root/'public'/'sdm.js').read_text('utf8')
 staff_js = (root/'public'/'staff.js').read_text('utf8')
-mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'icon': cfg.get('icon') }]
+mods = [{ 'id': m, 'title': c['title'], 'subtitle': c.get('subtitle'), 'icon': c.get('icon'), 'shortTitle': c.get('shortTitle') or c['title'] } for m, c in cfgs.items()]
 
 shim = r"""
-const __CFG = %s, __MODS = %s;
-const __STAFF_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'staff').map(s => s.id));
-const __SURVEY_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'survey').map(s => s.id));
+const __CFGS = %s, __MODS = %s, __DEF = __MODS[0].id;
+const __cfgOf = id => __CFGS[id] || __CFGS[__DEF];   // 舊資料沒有 module_id 時視為第一個主題
+const __stepIds = (c, aud) => new Set(c.steps.filter(s => s.audience === aud).map(s => s.id));
 // 與 server.js 的 computeResults 相同：送出時重算病人端結果
 // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
 // risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
@@ -60,7 +70,7 @@ function screenEval(g, rs, a) {
   const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
   return { asked, live, risk, prefer, exclude, score: scoreOf(live), need, exVals };
 }
-function __results(answers) {
+function __results(answers, __CFG) {
   const gp = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
   for (const rs of __CFG.steps.filter(s => s.type === 'result' && !s.audience)) {
     const g = __CFG.steps.find(x => x.id === rs.from); if (!g) continue;
@@ -141,11 +151,11 @@ window.fetch = async (url, opt = {}) => {
   try {
     if (url === '/api/staff/me') return __ok({ user: '試用帳號', admin: false });
     if (url === '/api/modules') return __ok(__MODS);
-    if (url.startsWith('/api/modules/')) return __ok(__CFG);
+    if (url.startsWith('/api/modules/')) return __ok(__cfgOf(decodeURIComponent(url.slice(13))));
     if (url === '/api/responses' && opt.method === 'POST') {
-      const body = JSON.parse(opt.body), answers = body.answers || {};
+      const body = JSON.parse(opt.body), answers = body.answers || {}, __CFG = __cfgOf(body.moduleId);
       for (const s of __CFG.steps.filter(s => s.audience)) delete answers[s.id];
-      __results(answers);
+      __results(answers, __CFG);
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '');
       const receipt = __receipt(), now = new Date();
       const started = body.startedAt ? new Date(body.startedAt) : null;
@@ -153,7 +163,10 @@ window.fetch = async (url, opt = {}) => {
         duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', viewed_at: null, viewed_by: null, decision: null, discussed_at: null, discussed_by: null, survey_at: null, answers });
       return __ok({ ok: true, receipt, id }, 201);
     }
-    if (url.startsWith('/api/staff/list')) return __ok(await __all());
+    if (url.startsWith('/api/staff/list')) {  // 只列出下拉選單選到的主題
+      const mod = new URL(url, location.href).searchParams.get('module') || __DEF;
+      return __ok((await __all()).filter(r => (r.module_id || __DEF) === mod));
+    }
     const sm = url.match(/^\/api\/survey\/([\w-]+)$/);
     if (sm) {
       const cur = await __get(sm[1]);
@@ -162,7 +175,8 @@ window.fetch = async (url, opt = {}) => {
       if (cur.survey_at) return __ok({ error: '已經填寫過了' }, 409);
       if (!cur.discussed_at) return __ok({ error: '請先和醫護人員討論後再填寫', notDiscussed: true }, 409);
       const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
-      for (const [k, v] of Object.entries(body.answers || {})) if (__SURVEY_STEPS.has(k)) answers[k] = v;
+      const sv = __stepIds(__cfgOf(cur.module_id), 'survey');
+      for (const [k, v] of Object.entries(body.answers || {})) if (sv.has(k)) answers[k] = v;
       await __put(sm[1], { ...cur, answers, survey_at: new Date().toISOString() });
       return __ok({ ok: true }, 201);
     }
@@ -189,7 +203,8 @@ window.fetch = async (url, opt = {}) => {
         return __ok(cur);
       }
       const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
-      for (const [k, v] of Object.entries(body.answers || {})) if (__STAFF_STEPS.has(k)) answers[k] = v;
+      const __CFG = __cfgOf(cur.module_id), st = __stepIds(__CFG, 'staff');
+      for (const [k, v] of Object.entries(body.answers || {})) if (st.has(k)) answers[k] = v;
       const dec = __CFG.steps.find(s => s.type === 'decision');
       await __put(m[1], { ...cur, answers, decision: dec ? answers[dec.id]?.choice ?? null : null, discussed_at: new Date().toISOString(), discussed_by: '試用帳號' });
       return __ok({ ok: true });
@@ -201,6 +216,9 @@ window.fetch = async (url, opt = {}) => {
 // 畫面切換：#（空）病人端、#staff 醫護清單、#case-<id> 醫護討論、#survey-<id> 滿意度
 const __h = location.hash, __case = (__h.match(/^#case-([\w-]+)$/) || [])[1], __isStaff = __h === '#staff' || !!__case;
 const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1];
+// 病人端：#p-<主題>，不寫則為第一個主題
+const __pmod = (__h.match(/^#p-([\w-]+)$/) || [])[1];
+window.SDM_MODULE_ID = __CFGS[__pmod] ? __pmod : __DEF;
 if (__survey) window.SDM_SURVEY_ID = __survey;
 window.SDM_SURVEY_URL = id => '#survey-' + id;
 window.SDM_NO_QR = true;
@@ -210,7 +228,7 @@ __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}
 .trialbar a[aria-current=page]{background:#001F62}`);
 const __bar = `<div class="trialbar"><b>試用版：請用假資料，勿輸入真實病人資料<br><small id="trialMode" style="font-weight:400">確認資料存放方式中…</small></b>
-  <a href="#patient" ${__isStaff ? '' : 'aria-current="page"'}>病人端</a><a href="#staff" ${__isStaff ? 'aria-current="page"' : ''}>醫護討論頁</a></div>`;
+  ${__MODS.map(m => `<a href="#p-${m.id}" ${!__isStaff && !__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}<a href="#staff" ${__isStaff ? 'aria-current="page"' : ''}>醫護討論頁</a></div>`;
 if (__case) window.SDM_STAFF_ID = __case;
 __style(__isStaff && !__case ? %s : %s);
 document.body.innerHTML = __bar + (__isStaff && !__case ? %s : %s);
@@ -225,7 +243,7 @@ document.addEventListener('click', e => {
 });
 window.addEventListener('hashchange', () => location.reload());
 if (__mode) __setMode(__mode);
-""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfg, mods, staff_css, sdm_css, staff_body, sdm_body, staff_js, sdm_js])
+""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfgs, mods, staff_css, sdm_css, staff_body, sdm_body, staff_js, sdm_js])
 
 html = '<title>SDM 試用版</title>\n<script>\n' + shim + '\n</script>\n'
 out.write_text(html, 'utf8')
