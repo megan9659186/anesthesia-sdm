@@ -72,7 +72,16 @@
   const basicStep = () => cfg.steps.find(s => s.type === 'form' && !s.audience);
   const nameOf = r => r.answers[basicStep()?.id]?.name || '（未填姓名）';
   // 病人端結果（伺服器送出時已算好，存在 answers[result 頁 id]）
-  const resultOf = r => { const st = cfg.steps.find(s => s.type === 'result' && !s.audience); return st ? r.answers[st.id] || null : null; };
+  const resultStep = () => cfg.steps.find(s => s.type === 'result' && !s.audience);
+  const resultOf = r => { const st = resultStep(); return st ? r.answers[st.id] || null : null; };
+  // 規則表（result 有 outcomes）：清單上的結果標籤用 outcome 的 chip
+  const outcomeOf = res => resultStep()?.outcomes?.[res?.outcome] || null;
+  // 日期欄位的稱呼（config 的 dateWord，例如「手術」；預設「檢查」）
+  const dateWord = () => cfg?.dateWord || '檢查';
+  function relabelExam() {
+    document.querySelectorAll('#exam option').forEach(o => { o.dataset.t ??= o.textContent; o.textContent = o.dataset.t.replace(/檢查/g, dateWord()); });
+    $('#exam')?.setAttribute('aria-label', `${dateWord()}日期`);
+  }
   // 滿意度：數字題的平均分數
   function surveyScore(r) {
     if (!r.survey_at) return null;
@@ -139,6 +148,7 @@
   }
 
   function draw() {
+    relabelExam();
     drawAlert();
     const basic = basicStep();
     const chk = cfg.steps.find(s => s.type === 'checklist');
@@ -158,7 +168,8 @@
       .filter(r => { const b = r.answers[basic?.id] || {}; return !q || r.receipt.toLowerCase().includes(q) || String(b.name || '').toLowerCase().includes(q) || String(b.idLast4 || '') === q; });
     const todo = rows.filter(r => !r.discussed_at).length;
     const suit = rows.filter(r => !r.discussed_at && resultOf(r)?.suitable).length;
-    $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆${cfg.steps.some(x => x.type === 'result' && !x.audience) ? `（其中可考慮新一代藥物 ${suit} 筆）` : ''}`;
+    const rstep = resultStep();
+    $('#cnt').textContent = `共 ${rows.length} 筆，待討論 ${todo} 筆${rstep ? `（其中${rstep.outcomes ? '需要討論' : '可考慮新一代藥物'} ${suit} 筆）` : ''}`;
     const unseen = rows.filter(isUnseen).length;
     document.title = `${unseen ? `🔔${unseen} 新填完・` : ''}${todo ? `(${todo}) ` : ''}SDM 醫護討論`;
     const nos = rows.filter(r => r.discussed_at && !r.survey_at).length;
@@ -170,14 +181,14 @@
       const high = chk?.threshold && n >= chk.threshold;
       const time = new Date(r.created_at).toLocaleString('zh-TW', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
       const opt = dec && r.answers[dec.id]?.choice ? [...cfg.options, ...(dec.extraChoices || [])].find(o => o.id === r.answers[dec.id].choice) : null;
-      const exam = b.examDate ? `檢查 ${examText(r)}${b.examTime ? ' ' + labelOf(field('examTime')?.options, b.examTime) : ''}` : '';
+      const exam = b.examDate ? `${dateWord()} ${examText(r)}${b.examTime ? ' ' + labelOf(field('examTime')?.options, b.examTime) : ''}` : '';
       const res = resultOf(r), sc = surveyScore(r);
       const resOpt = res ? cfg.options.find(o => o.id === res.option) : null;
       const unseen = isUnseen(r);
       return `<a class="row${fresh.has(r.id) && !unseen ? ' fresh' : ''}${unseen ? ' unseen' : ''}${r.discussed_at ? ' discussed' : ''}" href="/staff/r/${encodeURIComponent(r.id)}" title="${r.discussed_at ? '已討論，點選可查看內容' : '點選開始討論'}">
         <div class="who"><span class="nm">${esc(b.name || '（未填姓名）')}</span>　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
         <span class="chips">${unseen ? '<span class="chip unseen">🆕 新填完・未查看</span>' : fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
-        ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 可考慮' : res.excluded ? '🩺 有排除條件・醫師評估' : '👍 建議'}${res.excluded && !res.suitable ? '' : esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
+        ${res && outcomeOf(res) ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${esc(strip(outcomeOf(res).chip || outcomeOf(res).title))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span></div>` : res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 可考慮' : res.excluded ? '🩺 有排除條件・醫師評估' : '👍 建議'}${res.excluded && !res.suitable ? '' : esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
         <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}${r.viewed_at && r.viewed_by && !r.discussed_at ? `<span>已查看：${esc(r.viewed_by)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>

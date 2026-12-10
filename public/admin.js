@@ -86,7 +86,8 @@
       // 醫護討論項目（audience: staff）只統計已完成討論者
       const rs = s.audience === 'staff' ? rows.filter(r => r.discussed_at) : s.audience === 'survey' ? rows.filter(r => r.survey_at) : rows, n = rs.length;
       const tag = s.audience === 'staff' ? `（已討論 ${n} 人）` : s.audience === 'survey' ? `（已填 ${n} 人）` : '';
-      if (s.type === 'result') {
+      if (s.type === 'result' && s.outcomes) out.push(panel('病人端結果', barRows(Object.entries(s.outcomes).map(([k, o]) => [strip(o.chip || o.title), rs.filter(r => A(r, s).outcome === k).length]), n)));
+      else if (s.type === 'result') {
         const nm = id => strip(cfg.options.find(o => o.id === id)?.name || id);
         out.push(panel('病人端結果', barRows([[`可考慮：${nm(s.suitable.option)}`, rs.filter(r => A(r, s).suitable === true).length], [`建議：${nm(s.other.option)}`, rs.filter(r => A(r, s).suitable === false && !A(r, s).excluded).length], ...(s.excluded ? [['有排除條件（醫師評估）', rs.filter(r => A(r, s).excluded).length]] : [])], n)));
       }

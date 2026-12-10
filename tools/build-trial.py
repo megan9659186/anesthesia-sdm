@@ -33,7 +33,16 @@ const __SURVEY_STEPS = new Set(__CFG.steps.filter(s => s.audience === 'survey').
 // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
 // risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
 // exclude：true 表示回答「是」就排除；也可以是值的陣列，例如 ["ercp"]、["no"]
-// onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問
+// onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問；{ when: 條件 } 條件成立才問
+// 條件：{ 題號: 值 或 [值…] } 全部符合才成立；{ "any": [條件, 條件…] } 其中一個成立即可
+const condMatch = (c, a) => Object.entries(c || {}).every(([k, v]) => k === 'any' ? v.some(x => condMatch(x, a)) : (Array.isArray(v) ? v : [v]).includes(a[k]));
+// 規則表（result 有 rules 時）：由上往下比對，第一條成立的就是結果；規則裡可再放 rules 細分；why 為列出的原因題號（預設為 when 裡的題號）
+function ruleEval(rs, a) {
+  const whyOf = r => (r.why || Object.keys(r.when || {}).filter(k => k !== 'any'));
+  const pick = rules => { for (const r of rules || []) if (condMatch(r.when, a)) { const sub = pick(r.rules); return sub ? { outcome: sub.outcome || r.outcome, why: [...whyOf(r), ...sub.why] } : { outcome: r.outcome, why: whyOf(r) }; } return null; };
+  const hit = pick(rs.rules) || { outcome: rs.default, why: [] };
+  return { outcome: hit.outcome, why: [...new Set(hit.why)].filter(id => a[id] != null) };
+}
 function screenEval(g, rs, a) {
   const yes = q => a[q.id] === 'yes' || (typeof a[q.id] === 'number' && a[q.id] >= 1);  // 拉條 +1、+2 視同「是」
   const exVals = q => q.exclude === true ? ['yes'] : Array.isArray(q.exclude) ? q.exclude : [];
@@ -45,6 +54,7 @@ function screenEval(g, rs, a) {
     if (o.none && o.none.some(id => a[id] === 'yes')) return false;
     if (o.notMet && baseMet) return false;
     if (o.notExcluded && baseEx) return false;
+    if (o.when && !condMatch(o.when, a)) return false;
     return true; };
   const live = g.questions.filter(asked);
   const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
@@ -56,12 +66,18 @@ function __results(answers) {
     const g = __CFG.steps.find(x => x.id === rs.from); if (!g) continue;
     const a = (answers[g.id] = answers[g.id] || {});
     for (const q of g.questions) if (q.auto) {  // auto：年齡等數字欄位，或 { bmi: [身高, 體重] } 算 BMI；填「不知道」→ unknown
-      let v; if (q.auto.bmi) { const [h, w] = q.auto.bmi.map(k => gp(answers, k)); v = h === 'unknown' || w === 'unknown' ? 'unknown' : typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
+      let v; if (q.auto.daysUntil) { const t = String(gp(answers, q.auto.daysUntil) || ''); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const [y, m, d] = t.split('-').map(Number); v = Math.round((Date.UTC(y, m - 1, d) - (() => { const t = new Date(); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); })()) / 864e5); } }  // 距離該日期幾天
+      else if (q.auto.bmi) { const [h, w] = q.auto.bmi.map(k => gp(answers, k)); v = h === 'unknown' || w === 'unknown' ? 'unknown' : typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
       else { v = gp(answers, q.auto.field); if (typeof v !== 'number') v = undefined; }
       if (v !== undefined) a[q.id] = v === 'unknown' ? 'unknown' : v >= q.auto.gte ? 'yes' : 'no';
     }
     const ev = screenEval(g, rs, a);
-    for (const q of g.questions) if (!ev.asked(q)) delete a[q.id];
+    for (const q of g.questions) if (!ev.asked(q)) delete a[q.id];  // 沒問到的題目不算，也清掉
+    if (rs.rules) {  // 規則表：flag 為 true 的結果列為「需要討論」
+      const { outcome, why } = ruleEval(rs, a), box = rs.outcomes?.[outcome] || {};
+      answers[rs.id] = { outcome, suitable: !!box.flag, excluded: false, option: box.option || null, risk: [], prefer: [], exclude: [], reasons: why, costConcern: false };
+      continue;
+    }
     const risk = ev.risk.map(q => q.id), prefer = ev.prefer.map(q => q.id), exclude = ev.exclude.map(q => q.id), excluded = exclude.length > 0;
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const costConcern = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));

@@ -1,0 +1,1687 @@
+{
+  "version": "0.1.0",
+  "enabled": true,
+  "draft": true,
+  "hospital": "花蓮慈濟醫院",
+  "department": "麻醉部",
+  "logo": "logo-white.png",
+  "headerColor": "#001F62",
+  "icon": "💊",
+  "title": "開刀前，SGLT2 抑制劑（福適佳、恩排糖等）要不要停？",
+  "subtitle": "依照 2026 年 SPAQI 多專科共識：看糖尿病、看心腎、看手術大小",
+  "estimatedMinutes": 3,
+  "dateWord": "手術",
+  "report": {
+    "compare": [
+      {
+        "label": "焦慮程度下降（SDM 前−後，平均）",
+        "before": "satisfaction.anxietyBefore",
+        "after": "satisfaction.anxietyAfter"
+      }
+    ]
+  },
+  "privacyNote": "您填寫的資料僅供本院醫療團隊內部追蹤使用，絕不外流。",
+  "options": [
+    {
+      "id": "continue",
+      "name": "手術前繼續吃藥",
+      "short": "繼續吃",
+      "color": "#2E8B57",
+      "tagline": "保留護心護腎的好處；需要配合抽血監測",
+      "pros": [
+        "保留對**心臟、腎臟的保護**",
+        "大型研究發現：繼續吃的人，手術後**急性腎損傷比較少**、30 天死亡率也比較低（觀察性研究）",
+        "不會發生停藥後**忘記恢復吃藥**的問題"
+      ],
+      "cons": [
+        "**酮酸中毒**的機會可能稍高，尤其是第 2 型糖尿病、禁食很久或吃極低醣飲食的人",
+        "手術中、手術後可能需要**多抽血**監測"
+      ]
+    },
+    {
+      "id": "stop",
+      "name": "手術前停藥 3 天",
+      "short": "停藥",
+      "color": "#1E88C8",
+      "tagline": "降低酮酸中毒的機會；暫時失去保護",
+      "pros": [
+        "降低手術前後**酮酸中毒**的機會",
+        "停藥約 3 天（72 小時）後，體內的藥物剩不到 1%"
+      ],
+      "cons": [
+        "暫時失去對心臟、腎臟的保護（短暫停藥 3–4 天會不會有影響，目前還不清楚）",
+        "停藥期間血糖可能比較高",
+        "手術後**容易忘記恢復吃藥**",
+        "停藥**不能完全消除**酮酸中毒的風險，仍要注意症狀"
+      ],
+      "cost": "吃 ertugliflozin（Steglatro 等）的人要停 4 天"
+    }
+  ],
+  "steps": [
+    {
+      "id": "welcome",
+      "type": "content",
+      "nav": "開始",
+      "title": "您好！",
+      "speak": "您好。您正在吃的 SGLT2 抑制劑，例如福適佳、恩排糖，是控制血糖、保護心臟和腎臟的藥。以前規定開刀前一律停藥三天，最新的專家共識認為：不是每個人都要停，很多人反而應該繼續吃。請回答幾個問題，幫助麻醉醫師了解您適合怎麼做。一次只有一題，點選答案就好。準備好了，請按畫面下方的「開始」。",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "您正在吃的「**SGLT2 抑制劑**」（例如福適佳、恩排糖），是控制血糖、**保護心臟與腎臟**的藥。"
+        },
+        {
+          "kind": "text",
+          "text": "以前規定開刀前**一律停藥 3 天**。最新的專家共識認為：**不是每個人都要停，很多人反而應該繼續吃**。要不要停，要看您有沒有糖尿病、心臟和腎臟的狀況，以及手術的大小。"
+        },
+        {
+          "kind": "list",
+          "title": "只要 3 個步驟：",
+          "items": [
+            "① 填寫姓名、手術日期等基本資料",
+            "② 回答幾個問題：**一次一題**，點選答案就好",
+            "③ 送出後，**麻醉醫師會和您一起確認**要不要停藥"
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "tip",
+          "text": "字太小？按右上角「**字體**」放大。想用聽的？按「**朗讀**」。"
+        }
+      ]
+    },
+    {
+      "id": "basic",
+      "type": "form",
+      "nav": "基本資料",
+      "speak": "請先勾選「我同意」。再填寫手術者的姓名、身分證字號最後四個數字、年齡、性別，最後在月曆上點選手術日期。填好後，請按「下一步」。",
+      "title": "基本資料",
+      "intro": "請先勾選「我同意」，再填寫下面的資料。",
+      "fields": [
+        {
+          "id": "consent",
+          "label": "個人資料蒐集告知事項",
+          "type": "consent",
+          "required": true,
+          "reportLabel": "同意個資蒐集",
+          "agreeText": "我**同意**",
+          "notice": [
+            "**蒐集機關**：佛教慈濟醫療財團法人花蓮慈濟醫院 麻醉部。",
+            "**蒐集目的**：提供手術或檢查前用藥（SGLT2 抑制劑）調整的醫療照護、醫病共享決策，以及醫療品質改善。",
+            "**蒐集的資料**：姓名、身分證字號後四碼、年齡、性別、手術日期，以及您在本工具中的回答。",
+            "**利用方式**：僅限本院醫療團隊於院內使用。統計分析時，會以去除個人識別的方式呈現，不會公開您的身分。",
+            "**保存期間**：依本院相關規定保存。",
+            "**您的權利**：依個人資料保護法第 3 條，您可以向本院麻醉部申請查詢、閱覽、複製、補充或更正、停止蒐集處理利用，或刪除您的個人資料。",
+            "**不提供的影響**：您可以選擇不填寫本工具，不影響您的醫療權益；您仍可直接向醫護人員詢問麻醉相關問題。"
+          ],
+          "summary": "您的資料只給本院醫療團隊使用，不會外流。"
+        },
+        {
+          "id": "name",
+          "label": "手術者的姓名",
+          "type": "text",
+          "required": true,
+          "sensitive": true,
+          "mask": "name"
+        },
+        {
+          "id": "idLast4",
+          "label": "身分證字號最後 4 個數字",
+          "type": "text",
+          "required": true,
+          "sensitive": true,
+          "placeholder": "例：6789",
+          "inputmode": "numeric",
+          "maxlength": 4,
+          "pattern": "^[0-9]{4}$",
+          "patternMsg": "身分證字號後四碼請填 4 個數字"
+        },
+        {
+          "id": "age",
+          "label": "手術者的年齡（歲）",
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 120,
+          "placeholder": "例：70"
+        },
+        {
+          "id": "sex",
+          "label": "手術者的性別",
+          "type": "radio",
+          "required": true,
+          "options": [
+            {
+              "value": "M",
+              "label": "男"
+            },
+            {
+              "value": "F",
+              "label": "女"
+            }
+          ]
+        },
+        {
+          "id": "examDate",
+          "label": "手術（或檢查）日期",
+          "type": "calendar",
+          "required": true,
+          "help": "用來計算距離手術還有幾天，停藥時間夠不夠。"
+        }
+      ]
+    },
+    {
+      "id": "screen",
+      "type": "guide",
+      "nav": "回答問題",
+      "title": "回答問題",
+      "intro": "一次一題，點選答案後會自動跳到下一題。不確定的話，選「不知道」就好。",
+      "choices": [
+        {
+          "value": "yes",
+          "label": "是",
+          "icon": "⭕"
+        },
+        {
+          "value": "no",
+          "label": "不是",
+          "icon": "✖️"
+        },
+        {
+          "value": "unknown",
+          "label": "不知道",
+          "icon": "❓"
+        }
+      ],
+      "questions": [
+        {
+          "id": "drug",
+          "part": "用藥",
+          "icon": "💊",
+          "reportLabel": "服用的 SGLT2 抑制劑",
+          "text": "您現在吃的藥裡，有**下面哪一種**？",
+          "hint": "請看藥袋上的藥名。不確定的話，請問家人、藥師，或選「有吃，但不確定是哪一種」。",
+          "choices": [
+            {
+              "value": "dapa",
+              "label": "**福適佳 Forxiga**<br>Xigduo XR、Qtern",
+              "short": "dapagliflozin",
+              "icon": "💊"
+            },
+            {
+              "value": "empa",
+              "label": "**恩排糖 Jardiance**<br>Synjardy、Glyxambi、Trijardy XR",
+              "short": "empagliflozin",
+              "icon": "💊"
+            },
+            {
+              "value": "cana",
+              "label": "**Invokana**",
+              "short": "canagliflozin",
+              "icon": "💊"
+            },
+            {
+              "value": "ertu",
+              "label": "**Steglatro**<br>Segluromet、Steglujan",
+              "short": "ertugliflozin（停藥要 4 天）",
+              "icon": "💊"
+            },
+            {
+              "value": "unsure",
+              "label": "有吃這類藥，但**不確定是哪一種**",
+              "short": "不確定是哪一種藥",
+              "icon": "❓"
+            },
+            {
+              "value": "none",
+              "label": "**都沒有**吃",
+              "short": "沒有吃這類藥",
+              "icon": "✖️"
+            }
+          ]
+        },
+        {
+          "id": "surgery",
+          "part": "手術",
+          "icon": "🏥",
+          "reportLabel": "手術種類",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ]
+            }
+          },
+          "text": "這次要做的是**哪一種手術或檢查**？",
+          "hint": "請選最接近的一項。不確定的話選「不確定」，醫師會再和您確認。",
+          "choices": [
+            {
+              "value": "colon",
+              "label": "**大腸鏡**檢查",
+              "short": "大腸鏡",
+              "icon": "svg:intestine"
+            },
+            {
+              "value": "minor",
+              "label": "**小手術或檢查**<br>例如：胃鏡、白內障、心導管、皮膚小手術、當天就能回家的手術",
+              "short": "小手術或檢查",
+              "icon": "🩹"
+            },
+            {
+              "value": "major",
+              "label": "**需要住院的大手術**<br>例如：肚子、骨科（人工關節、脊椎）、婦科、泌尿科、胸腔手術",
+              "short": "大手術",
+              "icon": "🏥"
+            },
+            {
+              "value": "cardiac",
+              "label": "**心臟手術**<br>例如：心臟繞道、換心臟瓣膜、主動脈手術",
+              "short": "心臟手術",
+              "icon": "❤️"
+            },
+            {
+              "value": "bariatric",
+              "label": "**減重手術**<br>例如：胃袖狀切除、胃繞道",
+              "short": "減重手術",
+              "icon": "⚖️"
+            },
+            {
+              "value": "unsure",
+              "label": "**不確定**",
+              "short": "手術種類不確定",
+              "icon": "❓"
+            }
+          ]
+        },
+        {
+          "id": "dm",
+          "part": "身體狀況",
+          "icon": "🩸",
+          "reportLabel": "糖尿病",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ]
+            }
+          },
+          "text": "您有**糖尿病**嗎？",
+          "hint": "大多數糖尿病是第 2 型。第 1 型通常年輕時就發病，一開始就要打胰島素。",
+          "choices": [
+            {
+              "value": "t2",
+              "label": "有，**第 2 型**（最常見）",
+              "short": "第 2 型糖尿病",
+              "icon": "🩸"
+            },
+            {
+              "value": "t1",
+              "label": "有，**第 1 型**",
+              "short": "第 1 型糖尿病",
+              "icon": "💉"
+            },
+            {
+              "value": "unsureType",
+              "label": "有，但**不確定**是哪一型",
+              "short": "糖尿病（類型不確定）",
+              "icon": "❓"
+            },
+            {
+              "value": "none",
+              "label": "**沒有**糖尿病",
+              "short": "沒有糖尿病",
+              "icon": "✖️"
+            }
+          ]
+        },
+        {
+          "id": "hf",
+          "part": "身體狀況",
+          "icon": "❤️",
+          "reportLabel": "心臟衰竭",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType"
+              ],
+              "surgery": [
+                "major",
+                "cardiac",
+                "unsure"
+              ]
+            }
+          },
+          "short": "有心臟衰竭",
+          "shortNo": "沒有心臟衰竭",
+          "shortUnknown": "不確定有沒有心臟衰竭",
+          "text": "醫師說過您有**心臟衰竭**（心臟無力）嗎？",
+          "hint": "例如：醫師說心臟收縮功能不好，或曾經因為很喘、腳腫而住院。"
+        },
+        {
+          "id": "ckd",
+          "part": "身體狀況",
+          "icon": "🫘",
+          "reportLabel": "慢性腎臟病",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType"
+              ],
+              "surgery": [
+                "major",
+                "cardiac",
+                "unsure"
+              ]
+            }
+          },
+          "short": "有慢性腎臟病",
+          "shortNo": "沒有慢性腎臟病",
+          "shortUnknown": "不確定有沒有腎臟病",
+          "text": "醫師說過您有**慢性腎臟病**（腎功能不好）嗎？",
+          "hint": "例如：抽血腎功能指數不好、有蛋白尿，或在腎臟科追蹤。"
+        },
+        {
+          "id": "diet",
+          "part": "飲食",
+          "icon": "🥗",
+          "reportLabel": "生酮／極低醣飲食",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType",
+                "none"
+              ]
+            }
+          },
+          "short": "生酮或極低醣飲食",
+          "shortNo": "沒有吃極低醣飲食",
+          "shortUnknown": "不確定是不是極低醣飲食",
+          "text": "最近有在吃**生酮飲食**或**極低醣飲食**嗎？",
+          "hint": "例如：幾乎不吃飯、麵、麵包、水果；或醫師、營養師安排的術前減重飲食（代餐）。"
+        },
+        {
+          "id": "longFast",
+          "part": "手術",
+          "icon": "🍽️",
+          "reportLabel": "預期術後長時間禁食",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType",
+                "none"
+              ],
+              "surgery": "major"
+            }
+          },
+          "short": "術後要禁食很久",
+          "shortNo": "術後應該很快可以吃東西",
+          "shortUnknown": "不確定術後要禁食多久",
+          "text": "醫師有說過，手術後**好幾天都不能吃東西**嗎？",
+          "hint": "例如：腸胃道手術後，要等腸子恢復才能開始喝水、吃東西。"
+        },
+        {
+          "id": "insulin",
+          "part": "糖尿病",
+          "icon": "💉",
+          "reportLabel": "有打胰島素",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType"
+              ]
+            }
+          },
+          "short": "有打胰島素",
+          "shortNo": "沒有打胰島素",
+          "text": "您有在**打胰島素**嗎？"
+        },
+        {
+          "id": "a1c",
+          "part": "糖尿病",
+          "icon": "📈",
+          "reportLabel": "HbA1c 超過 8%",
+          "onlyIf": {
+            "when": {
+              "drug": [
+                "dapa",
+                "empa",
+                "cana",
+                "ertu",
+                "unsure"
+              ],
+              "dm": [
+                "t2",
+                "unsureType"
+              ]
+            }
+          },
+          "short": "糖化血色素超過 8",
+          "shortNo": "糖化血色素 8 以下",
+          "text": "最近一次抽血的**糖化血色素（HbA1c）**，有**超過 8** 嗎？",
+          "hint": "糖化血色素代表最近 3 個月的平均血糖。不知道的話，選「不知道」就好。"
+        },
+        {
+          "id": "days3",
+          "part": "手術",
+          "reportLabel": "距離手術 3 天以上",
+          "short": "距離手術還有 3 天以上",
+          "shortNo": "距離手術不到 3 天",
+          "text": "距離手術還有 **3 天以上**嗎？",
+          "auto": {
+            "daysUntil": "basic.examDate",
+            "gte": 3,
+            "label": "依手術日期"
+          }
+        },
+        {
+          "id": "days4",
+          "part": "手術",
+          "reportLabel": "距離手術 4 天以上",
+          "short": "距離手術還有 4 天以上",
+          "shortNo": "距離手術不到 4 天",
+          "text": "距離手術還有 **4 天以上**嗎？",
+          "auto": {
+            "daysUntil": "basic.examDate",
+            "gte": 4,
+            "label": "依手術日期"
+          }
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "type": "result",
+      "nav": "結果",
+      "from": "screen",
+      "title": "初步結果",
+      "rule": "依 SPAQI 共識（Br J Anaesth 2026）分層：用藥 × 糖尿病類型 × 心衰竭／慢性腎臟病 × 手術種類 × 極低醣飲食 × 術後長時間禁食；要停藥時再依手術日期判斷 3 天（ertugliflozin 4 天）夠不夠",
+      "reasonsTitle": "因為您提到：",
+      "outcomes": {
+        "continue": {
+          "option": "continue",
+          "icon": "👍",
+          "chip": "✅ 繼續吃",
+          "title": "手術前**可以繼續吃**",
+          "text": "依照您的回答，您屬於**可以繼續吃藥**的一群。繼續吃可以保留這個藥對心臟、腎臟的保護，發生酮酸中毒的機會很低。",
+          "list": [
+            "手術前照常吃藥，**不需要提早停藥**",
+            "手術**當天早上**要不要吃，請照麻醉醫師的指示",
+            "禁食時間照醫護人員說的，**不要自己延長**",
+            "手術後**恢復正常吃東西**，就繼續吃藥"
+          ],
+          "next": "送出後，麻醉醫師會再和您確認。",
+          "speak": "依照您的回答，您屬於可以繼續吃藥的一群。手術前照常吃藥，不需要提早停藥。手術當天早上要不要吃，請照麻醉醫師的指示。禁食時間不要自己延長。手術後恢復正常吃東西，就繼續吃藥。請按「下一步」。",
+          "staffNote": "**SPAQI**：小手術或檢查，不論有無 T2DM → 繼續（建議；C）。無 T2DM 之大型非心臟手術或心臟手術 → 繼續（建議；C）。前提：醣類禁食 ≤12 小時、無極低醣飲食。<br>**監測**：心臟手術不論是否停藥，術中＋術後都監測 eDKA（C）；無 T2DM 但醣類禁食 >12 小時、手術 >3 小時 → 術中監測（E）。"
+        },
+        "continueHeartKidney": {
+          "option": "continue",
+          "icon": "❤️",
+          "chip": "✅ 繼續吃（合併心衰竭或腎臟病）",
+          "title": "手術前**可以繼續吃**",
+          "subtitle": "您有心臟衰竭或慢性腎臟病，繼續吃藥的好處可能比較大",
+          "text": "您這樣的情況，手術後**腎臟受傷的風險最高**，繼續吃藥對心臟、腎臟的保護，可能比酮酸中毒的風險更重要。",
+          "list": [
+            "手術前照常吃藥，**不需要提早停藥**",
+            "手術**當天早上**要不要吃，請照麻醉醫師的指示",
+            "手術中、手術後會**多抽血檢查**，及早發現酮酸中毒",
+            "**不要自己減少胰島素**或其他降血糖藥，請照醫師指示",
+            "手術後**恢復正常吃東西**，就繼續吃藥"
+          ],
+          "next": "送出後，麻醉醫師會再和您確認。",
+          "speak": "您有心臟衰竭或慢性腎臟病，繼續吃藥的好處可能比較大。手術前照常吃藥，不需要提早停藥。手術中、手術後會多抽血檢查。不要自己減少胰島素或其他降血糖藥。請按「下一步」。",
+          "staffNote": "**SPAQI**：T2DM＋HF，大型非心臟或心臟手術 → 繼續（建議；B）。T2DM＋CKD → 繼續（建議；E；T2DM＋CKD 無 HF 者無直接資料，屬專家推論）。<br>**監測**：3 天內（ertugliflozin 4 天內）有服藥之 T2DM：大型非心臟手術 >3 小時 → 術中監測（C）；術後監測至恢復進食（C）。心臟手術一律術中＋術後監測，術後每日 2 次基本生化。<br>**預防**：T2DM、3 天內有服藥、心臟手術 → 預防性 dextrose 和／或 insulin（C），血糖目標 140–180 mg/dL。"
+        },
+        "colon": {
+          "option": "continue",
+          "icon": "svg:intestine",
+          "chip": "✅ 大腸鏡：繼續吃，當天早上停",
+          "title": "大腸鏡前**可以繼續吃**，檢查**當天早上先不要吃**",
+          "text": "大腸鏡前的清流質飲食雖然比較久，但研究發現，**停藥並沒有比較安全**。",
+          "list": [
+            "檢查前幾天**照常吃藥**",
+            "喝清腸藥期間，**要記得多喝水**，依醫護人員指示補充含糖的清流質",
+            "檢查**當天早上**，這個藥和其他降血糖藥**先不要吃**",
+            "可以的話，盡量**安排在早上**檢查",
+            "檢查完**恢復吃東西**後，再恢復吃藥"
+          ],
+          "next": "送出後，麻醉醫師會再和您確認。",
+          "speak": "大腸鏡前可以繼續吃，檢查當天早上先不要吃。喝清腸藥期間要記得多喝水。檢查完恢復吃東西後，再恢復吃藥。請按「下一步」。",
+          "staffNote": "**SPAQI**：大腸鏡屬小手術或檢查，繼續服用，只在檢查當天與其他口服降血糖藥一起停（建議；C）。保持水分與醣類攝取、排早上、做完儘快恢復進食。"
+        },
+        "stop": {
+          "option": "stop",
+          "icon": "✋",
+          "chip": "✋ 停藥 3 天（ertugliflozin 4 天）",
+          "title": "手術前要**先停藥**",
+          "text": "依照您的回答，這次手術前**停藥比較安全**，可以降低「酮酸中毒」的機會。",
+          "list": [
+            "**手術前 3 天**開始停藥（吃 ertugliflozin 的人要停 **4 天**）",
+            "例如：星期四手術，從**星期一**起就不要吃（ertugliflozin 從星期日起）",
+            "其他降血糖藥、胰島素怎麼調整，請照醫師指示，**不要自己全部停掉**",
+            "手術後**恢復正常吃東西**，經醫師確認後再恢復吃藥"
+          ],
+          "next": "送出後，麻醉醫師會告訴您**最後一次吃藥的日期**。",
+          "speak": "依照您的回答，這次手術前停藥比較安全。手術前三天開始停藥，吃 ertugliflozin 的人要停四天。其他降血糖藥、胰島素，請照醫師指示調整，不要自己全部停掉。手術後恢復正常吃東西，經醫師確認後再恢復吃藥。請按「下一步」。",
+          "staffNote": "**SPAQI 停 3 天（ertugliflozin 4 天）**：T2DM 大型非心臟手術預期術後長時間禁食（建議；C）；T2DM 無 HF/CKD 之心臟手術（建議；B）；無 T2DM 但長期極低醣飲食（建議；E）；T1DM 不論手術一律依 FDA 停藥。<br>**監測**：心臟手術不論是否停藥都監測，術後每日 2 次基本生化；極低醣飲食 >1 週、手術 >3 小時 → 術中＋術後監測（E／C）。"
+        },
+        "stopLate": {
+          "option": "stop",
+          "color": "#C0392B",
+          "icon": "⏰",
+          "flag": true,
+          "chip": "⏰ 該停藥，但天數不夠",
+          "title": "要停藥，但**時間可能不夠**",
+          "text": "依照您的回答，這次手術前應該停藥，但距離手術已經**不到建議的停藥天數**（一般 3 天，ertugliflozin 4 天）。",
+          "list": [
+            "**從現在起先不要再吃**這個藥",
+            "請告訴麻醉醫師**最後一次吃藥是什麼時候**",
+            "醫師會評估：手術中、手術後**多抽血監測**，或用點滴補充糖分與胰島素；少數情況可能需要**延後手術**"
+          ],
+          "next": "送出後，請**馬上**和麻醉醫師討論。",
+          "speak": "要停藥，但時間可能不夠。請從現在起先不要再吃這個藥，並告訴麻醉醫師最後一次吃藥是什麼時候。醫師會評估是否需要多抽血監測、用點滴補充，少數情況可能需要延後手術。請按「下一步」。",
+          "staffNote": "**未停滿 3 天（ertugliflozin 4 天）**：T2DM 大型非心臟手術 >3 小時 → 術中監測（C），術後監測至恢復進食（C）；T2DM 心臟手術 → 預防性 dextrose 和／或 insulin（C）；極低醣飲食 >1 週未停藥 → 手術當天先檢查有無 eDKA（B）；T2DM 未停藥之減重手術 → 建議延後（E）。<br>手術拖長、醣類禁食接近 12 小時或術後無法進食 → 考慮 dextrose：控制良好、未用 insulin → 5% dextrose 50–100 mL/h；insulin 不足者（HbA1c 高、高劑量 insulin、曾 DKA）同時給 insulin，目標 140–180 mg/dL。"
+        },
+        "discuss": {
+          "color": "#55667A",
+          "icon": "💬",
+          "flag": true,
+          "chip": "💬 灰色地帶",
+          "title": "需要和麻醉醫師**一起討論**",
+          "text": "依照您的回答，要不要停藥**需要醫師再多了解您的情況**，或是繼續吃、停藥**各有好處和風險**，目前研究沒有明確答案。",
+          "next": "送出後，麻醉醫師會和您**一起討論**再決定。討論之前，請**不要自己停藥或改藥**。",
+          "speak": "依照您的回答，要不要停藥，需要醫師再多了解您的情況。送出後，麻醉醫師會和您一起討論再決定。討論之前，請不要自己停藥或改藥。請按「下一步」。",
+          "staffNote": "**灰色地帶**：手術種類不確定；或 T2DM 但 HF/CKD 不確定；或 T2DM 合併 HF/CKD、但預期術後長時間禁食（共識兩條建議互相拉扯：HF/CKD 繼續〔B／E〕vs. 長時間禁食停藥〔C〕）。"
+        },
+        "discussContinue": {
+          "option": "continue",
+          "icon": "💬",
+          "flag": true,
+          "chip": "💬 可考慮繼續吃",
+          "title": "**可以考慮繼續吃**，請和麻醉醫師討論",
+          "text": "您有第 2 型糖尿病、要做大手術，但沒有心臟衰竭或腎臟病。專家建議**可以考慮繼續吃**（建議強度較弱），前提是手術前後**禁食時間不要太長**、水分足夠，並且**多抽血監測**。",
+          "list": [
+            "**繼續吃**：保留心腎保護、手術後腎臟受傷可能較少；但酮酸中毒機會稍高，要多抽血",
+            "**停藥 3 天**：酮酸中毒機會較低；但暫時失去保護，也容易忘記恢復吃藥"
+          ],
+          "next": "送出後，麻醉醫師會和您**一起討論**再決定。討論之前，請**不要自己停藥或改藥**。",
+          "speak": "您有第二型糖尿病、要做大手術，但沒有心臟衰竭或腎臟病。專家建議可以考慮繼續吃，但建議強度較弱。繼續吃或停藥各有好處和風險，送出後請和麻醉醫師一起討論再決定。請按「下一步」。",
+          "staffNote": "**SPAQI**：T2DM、無 HF 也無 CKD、大型非心臟手術 → 考慮繼續（考慮；B），前提是醣類禁食時間有限、水分充足、監測 eDKA。<br>若繼續：3 天內有服藥、手術 >3 小時 → 術中監測（C）；術後監測至恢復進食（C）。HbA1c >8%、使用 insulin、曾 DKA 者 eDKA 風險較高。"
+        },
+        "discussStop": {
+          "option": "stop",
+          "icon": "💬",
+          "flag": true,
+          "chip": "💬 可考慮停藥",
+          "title": "**可以考慮先停藥**，請和麻醉醫師討論",
+          "text": "您沒有糖尿病，發生酮酸中毒的機會很低；但手術後要**禁食很久**，專家建議**可以考慮**手術前停藥 3 天（建議強度較弱）。",
+          "list": [
+            "**繼續吃**：保留心腎保護；但禁食很久時，酮酸中毒的機會會增加",
+            "**停藥 3 天**：降低酮酸中毒的機會；但暫時失去保護，也容易忘記恢復吃藥"
+          ],
+          "next": "送出後，麻醉醫師會和您**一起討論**再決定。討論之前，請**不要自己停藥或改藥**。",
+          "speak": "您沒有糖尿病，發生酮酸中毒的機會很低，但手術後要禁食很久，專家建議可以考慮手術前停藥三天。送出後請和麻醉醫師一起討論再決定。請按「下一步」。",
+          "staffNote": "**SPAQI**：無 T2DM、大型非心臟手術後預期長時間禁食 → 考慮停 3 天（考慮；C）。若繼續：醣類禁食 >12 小時、手術 >3 小時 → 術中監測（E）。"
+        },
+        "bariatricDM": {
+          "option": "stop",
+          "color": "#C0392B",
+          "icon": "⚖️",
+          "flag": true,
+          "chip": "⚖️ 減重手術＋糖尿病：開始減重飲食就停",
+          "title": "減重手術：**開始減重飲食那天就要停藥**",
+          "text": "有糖尿病的人做減重手術，是**最容易發生酮酸中毒**的情況，因為手術前後都要長時間吃極低醣的飲食。",
+          "list": [
+            "醫師安排的**術前減重飲食（極低醣）一開始，就要停藥**，不是等到手術前 3 天",
+            "如果您**已經開始減重飲食，卻還在吃藥**，請**馬上告訴醫護人員**：手術可能需要延後，或手術前先抽血確認",
+            "手術後如果還在吃限醣飲食，**先不要恢復吃藥**，請和醫師確認"
+          ],
+          "next": "送出後，請和麻醉醫師、外科醫師一起討論。",
+          "speak": "有糖尿病的人做減重手術，術前減重飲食一開始，就要停藥，不是等到手術前三天。如果已經開始減重飲食卻還在吃藥，請馬上告訴醫護人員。手術後還在吃限醣飲食時，先不要恢復吃藥。請按「下一步」。",
+          "staffNote": "**SPAQI**：T2DM 開始減重術前極低醣飲食時即停藥（建議；B）。未停藥就來手術 → 建議延後（建議；E）；有術後監測能力者，可由病人、外科、麻醉共同決定，確認術前無 eDKA 後，搭配 dextrose（±insulin）與密切監測進行。若每天允許 >50 g 醣類，術前停 3–4 天即可。術後仍在特殊飲食者暫不恢復；系統性回顧中多數 eDKA 病例來自減重手術（含術後 1–6 週恢復服藥時）。"
+        },
+        "notOnDrug": {
+          "color": "#55667A",
+          "icon": "📋",
+          "chip": "沒有吃這類藥",
+          "title": "這份說明**可能不適用**於您",
+          "text": "這份說明是給正在吃 **SGLT2 抑制劑**的人。您沒有吃這類藥物，不需要因為它停藥。其他藥物要不要停，請依照麻醉醫師的指示。",
+          "next": "送出後，麻醉醫師會再和您確認您的用藥。",
+          "speak": "這份說明是給正在吃 SGLT2 抑制劑的人。您沒有吃這類藥物，不需要因為它停藥。其他藥物要不要停，請依照麻醉醫師的指示。請按「下一步」。"
+        }
+      },
+      "rules": [
+        {
+          "when": {
+            "drug": "none"
+          },
+          "outcome": "notOnDrug"
+        },
+        {
+          "when": {
+            "dm": "t1"
+          },
+          "outcome": "stop",
+          "rules": [
+            {
+              "when": {
+                "days3": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "days3"
+              ]
+            },
+            {
+              "when": {
+                "drug": [
+                  "ertu",
+                  "unsure"
+                ],
+                "days4": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "drug",
+                "days4"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "surgery": "unsure"
+          },
+          "outcome": "discuss"
+        },
+        {
+          "when": {
+            "surgery": "bariatric",
+            "dm": [
+              "t2",
+              "unsureType"
+            ]
+          },
+          "outcome": "bariatricDM"
+        },
+        {
+          "when": {
+            "diet": "yes"
+          },
+          "outcome": "stop",
+          "rules": [
+            {
+              "when": {
+                "days3": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "days3"
+              ]
+            },
+            {
+              "when": {
+                "drug": [
+                  "ertu",
+                  "unsure"
+                ],
+                "days4": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "drug",
+                "days4"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "surgery": "colon"
+          },
+          "outcome": "colon"
+        },
+        {
+          "when": {
+            "surgery": "minor"
+          },
+          "outcome": "continue"
+        },
+        {
+          "when": {
+            "dm": "none"
+          },
+          "outcome": "continue",
+          "why": [
+            "dm",
+            "surgery"
+          ],
+          "rules": [
+            {
+              "when": {
+                "surgery": "major",
+                "longFast": "yes"
+              },
+              "outcome": "discussStop",
+              "why": [
+                "longFast"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "surgery": "major",
+            "longFast": "yes",
+            "any": [
+              {
+                "hf": "yes"
+              },
+              {
+                "ckd": "yes"
+              }
+            ]
+          },
+          "outcome": "discuss",
+          "why": [
+            "dm",
+            "surgery",
+            "longFast",
+            "hf",
+            "ckd"
+          ]
+        },
+        {
+          "when": {
+            "surgery": "major",
+            "longFast": "yes"
+          },
+          "outcome": "stop",
+          "why": [
+            "dm",
+            "surgery",
+            "longFast"
+          ],
+          "rules": [
+            {
+              "when": {
+                "days3": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "days3"
+              ]
+            },
+            {
+              "when": {
+                "drug": [
+                  "ertu",
+                  "unsure"
+                ],
+                "days4": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "drug",
+                "days4"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "hf": "yes",
+            "ckd": "yes"
+          },
+          "outcome": "continueHeartKidney",
+          "why": [
+            "dm",
+            "surgery",
+            "hf",
+            "ckd"
+          ]
+        },
+        {
+          "when": {
+            "hf": "yes"
+          },
+          "outcome": "continueHeartKidney",
+          "why": [
+            "dm",
+            "surgery",
+            "hf"
+          ]
+        },
+        {
+          "when": {
+            "ckd": "yes"
+          },
+          "outcome": "continueHeartKidney",
+          "why": [
+            "dm",
+            "surgery",
+            "ckd"
+          ]
+        },
+        {
+          "when": {
+            "any": [
+              {
+                "hf": "unknown"
+              },
+              {
+                "ckd": "unknown"
+              }
+            ]
+          },
+          "outcome": "discuss",
+          "why": [
+            "dm",
+            "surgery",
+            "hf",
+            "ckd"
+          ]
+        },
+        {
+          "when": {
+            "surgery": "cardiac"
+          },
+          "outcome": "stop",
+          "why": [
+            "dm",
+            "surgery",
+            "hf",
+            "ckd"
+          ],
+          "rules": [
+            {
+              "when": {
+                "days3": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "days3"
+              ]
+            },
+            {
+              "when": {
+                "drug": [
+                  "ertu",
+                  "unsure"
+                ],
+                "days4": "no"
+              },
+              "outcome": "stopLate",
+              "why": [
+                "drug",
+                "days4"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "surgery": "major"
+          },
+          "outcome": "discussContinue",
+          "why": [
+            "dm",
+            "surgery",
+            "hf",
+            "ckd"
+          ]
+        }
+      ],
+      "default": "discuss",
+      "moreTitle": "想多了解",
+      "more": [
+        "drugInfo",
+        "dka",
+        "options",
+        "compare",
+        "care"
+      ]
+    },
+    {
+      "id": "summary",
+      "type": "summary",
+      "nav": "完成",
+      "speak": "請確認畫面上的內容。沒有問題的話，請按下方的「確認送出」。",
+      "speakAfterSubmit": "已經送出，謝謝您。醫護人員已經收到您的結果，等一下會和您討論。討論完之後，畫面上會出現「填寫滿意度」按鈕，請告訴我們您的感受。",
+      "title": "送出給醫護人員",
+      "intro": "按下面的「確認送出」，醫護人員就會收到您的結果。",
+      "afterSubmit": "已送出！麻醉醫師已經收到您的結果，等一下會和您討論。",
+      "afterSubmitTips": {
+        "title": "手術前後提醒",
+        "items": [
+          "禁食時間請照醫護人員的指示，**不要自己延長**",
+          "**不要自己停掉**胰島素或其他降血糖藥，請照醫師指示調整",
+          "手術前後如果**噁心、嘔吐、肚子痛、很喘或意識不清**，請**馬上告訴醫護人員**"
+        ]
+      },
+      "surveyCta": "已經和醫護人員討論完了，請按這裡填寫滿意度（約 1 分鐘）",
+      "surveyWait": "請等待醫護人員和您討論",
+      "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。"
+    },
+    {
+      "id": "discussion",
+      "audience": "staff",
+      "type": "form",
+      "nav": "討論紀錄",
+      "title": "討論紀錄",
+      "intro": "**病人端分層（SPAQI 共識，Br J Anaesth 2026;136:1776–99）**　括號內為建議強度；證據等級（ADA：A 隨機對照、B 世代研究、C 控制不佳或無對照、E 專家共識）。全部建議沒有 A。<br>**前提**：術前醣類禁食 ≤12 小時、沒有長期極低醣飲食。<br>**繼續**：小手術／檢查／大腸鏡（建議；C，大腸鏡當天與其他口服降血糖藥一起停）；無 T2DM 之大型非心臟或心臟手術（建議；C）；T2DM＋HF（建議；B）；T2DM＋CKD（建議；E）。<br>**考慮繼續**：T2DM、無 HF/CKD、大型非心臟手術（考慮；B）。<br>**停 3 天（ertugliflozin 4 天）**：T2DM 大型非心臟手術預期術後長時間禁食（C）；T2DM 無 HF/CKD 心臟手術（B）；無 T2DM 但長期極低醣飲食（E）；T1DM 一律停。<br>**考慮停**：無 T2DM、大型非心臟手術預期術後長時間禁食（考慮；C）。<br>**減重手術**：T2DM 開始極低醣飲食即停（B）；未停藥 → 延後手術（E）；無 T2DM 但極低醣飲食 >1 週未停 → 手術當天先檢查 eDKA（B）。<br><br>**eDKA 定義**：血糖 <200 mg/dL、β-羥基丁酸 ≥3.0 mM，加上 pH ≤7.3、HCO₃⁻ ≤18 mEq/L 或 AG >10 其中之一。<br>**判讀**：AG 正常幾乎可排除；AG >10 → 測血中 β-羥基丁酸與動脈 pH，考慮 dextrose／insulin。β-OHB >0.5 酮症、≥1.5 持續追蹤、≥3 高度懷疑酮酸中毒。尿酮（acetoacetate）敏感度低。噁心、嘔吐、腹痛、意識改變 → 抽血。<br>**術中監測**：所有心臟手術（C）；3 天內有服藥、手術 >3 小時：T2DM（C）、無 T2DM 但醣類禁食 >12 小時（E）；極低醣飲食 >1 週、手術 >3 小時（E）。<br>**預防**：T2DM、3 天內有服藥、心臟手術 → dextrose 和／或 insulin（C），目標 140–180 mg/dL。其他手術不常規預防；手術拖長或術後無法進食 → 5% dextrose 50–100 mL/h，insulin 不足者同時給 insulin。<br>**術後**：心臟手術一律監測；T2DM 3 天內有服藥之大型非心臟手術、極低醣飲食 >1 週 → 監測至恢復進食（C）。心臟、減重手術不論停藥與否，術後每日 2 次基本生化。<br>**恢復**：恢復正常進食即可重新開始（E），術後仍在特殊飲食之減重手術病人除外；出院前衛教 eDKA 症狀。<br>**eDKA 處理**：停 SGLT2i、等張輸液、儘快靜脈 insulin；血糖不高，dextrose 要比一般 DKA 更早加上。<br>**注意**：繼續用藥的前提是院內能做術中、術後酮體監測。",
+      "fields": [
+        {
+          "id": "role",
+          "label": "職稱",
+          "type": "radio",
+          "required": true,
+          "options": [
+            {
+              "value": "anesthesiologist",
+              "label": "麻醉醫師"
+            },
+            {
+              "value": "nurse",
+              "label": "麻醉護理師"
+            },
+            {
+              "value": "other",
+              "label": "其他"
+            }
+          ]
+        },
+        {
+          "id": "with",
+          "label": "參與討論者（可複選）",
+          "type": "checkbox",
+          "options": [
+            {
+              "value": "patient",
+              "label": "病人本人"
+            },
+            {
+              "value": "family",
+              "label": "家屬"
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "label": "討論後的決定",
+          "type": "radio",
+          "required": true,
+          "options": [
+            {
+              "value": "continue",
+              "label": "繼續吃（不提早停藥）"
+            },
+            {
+              "value": "colonDay",
+              "label": "大腸鏡：繼續吃，檢查當天停"
+            },
+            {
+              "value": "stop3",
+              "label": "術前停 3 天"
+            },
+            {
+              "value": "stop4",
+              "label": "術前停 4 天（ertugliflozin）"
+            },
+            {
+              "value": "stopNow",
+              "label": "停藥天數不足：從今天停，並加強監測"
+            },
+            {
+              "value": "dietStop",
+              "label": "減重手術：開始極低醣飲食即停"
+            },
+            {
+              "value": "delay",
+              "label": "建議延後手術"
+            },
+            {
+              "value": "other",
+              "label": "其他（寫在備註）"
+            }
+          ]
+        },
+        {
+          "id": "lastDose",
+          "label": "最後一次服藥日期（停藥者）",
+          "type": "ymd"
+        },
+        {
+          "id": "monitor",
+          "label": "監測與處置計畫（可複選）",
+          "type": "checkbox",
+          "options": [
+            {
+              "value": "intraop",
+              "label": "術中監測 eDKA（AG、必要時 β-羥基丁酸與 pH）"
+            },
+            {
+              "value": "postop",
+              "label": "術後監測至恢復進食"
+            },
+            {
+              "value": "bmp2",
+              "label": "術後每日 2 次基本生化（心臟、減重手術）"
+            },
+            {
+              "value": "dexIns",
+              "label": "預防性 dextrose 和／或 insulin（目標 140–180 mg/dL）"
+            },
+            {
+              "value": "dosCheck",
+              "label": "手術當天先檢查有無 eDKA"
+            },
+            {
+              "value": "edu",
+              "label": "已衛教 eDKA 症狀與恢復服藥時機"
+            }
+          ]
+        },
+        {
+          "id": "note",
+          "label": "討論重點／備註",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "id": "satisfaction",
+      "audience": "survey",
+      "type": "guide",
+      "nav": "滿意度",
+      "title": "滿意度與回饋",
+      "intro": "一次一題，點選最符合您感受的答案。",
+      "questions": [
+        {
+          "id": "easy",
+          "part": "網頁好不好用",
+          "reportLabel": "網頁填寫容易度",
+          "text": "這個網頁，**填起來會不會很難**？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "非常容易",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "容易",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "有點難",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "很難",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "understand",
+          "part": "網頁好不好用",
+          "reportLabel": "內容容易理解",
+          "text": "網頁裡的內容，**容易看得懂**嗎？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "非常容易懂",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "容易懂",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "有點難懂",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "很難懂",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "time",
+          "part": "網頁好不好用",
+          "reportLabel": "填寫時間適當",
+          "text": "填寫的**時間會不會太久**？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "很快就填完",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "剛剛好",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "有點久",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "太久了",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "q1",
+          "part": "小測驗",
+          "quiz": true,
+          "reportLabel": "小測驗：沒有糖尿病不一定要停藥",
+          "text": "吃這個藥是為了**心臟或腎臟**、沒有糖尿病的人，開刀前**一定都要停藥**嗎？",
+          "choices": [
+            {
+              "value": "yes",
+              "label": "是",
+              "icon": "⭕"
+            },
+            {
+              "value": "no",
+              "label": "不是",
+              "icon": "✖️"
+            },
+            {
+              "value": "unknown",
+              "label": "不知道",
+              "icon": "❓"
+            }
+          ],
+          "answer": "no",
+          "explain": "**不一定**。沒有糖尿病的人很少發生酮酸中毒，多數情況可以繼續吃，保留護心護腎的好處。"
+        },
+        {
+          "id": "q2",
+          "part": "小測驗",
+          "quiz": true,
+          "reportLabel": "小測驗：噁心嘔吐腹痛要告訴醫護",
+          "text": "手術後如果**噁心、嘔吐、肚子痛**，要**馬上告訴醫護人員**嗎？",
+          "choices": [
+            {
+              "value": "yes",
+              "label": "是",
+              "icon": "⭕"
+            },
+            {
+              "value": "no",
+              "label": "不是",
+              "icon": "✖️"
+            },
+            {
+              "value": "unknown",
+              "label": "不知道",
+              "icon": "❓"
+            }
+          ],
+          "answer": "yes",
+          "explain": "**要**。這些可能是酮酸中毒的症狀，就算血糖不高也要抽血檢查。"
+        },
+        {
+          "id": "helpful",
+          "part": "討論之後",
+          "reportLabel": "了解優缺點並幫助做決定",
+          "text": "這次的說明和討論，有幫助您**了解要不要停藥、做出決定**嗎？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "非常有幫助",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "有幫助",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "不太有幫助",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "完全沒幫助",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "anxietyBefore",
+          "part": "討論之後",
+          "noAvg": true,
+          "reportLabel": "SDM 前焦慮程度",
+          "text": "**討論之前**，您對手術前後的用藥有多擔心？",
+          "choices": [
+            {
+              "value": 1,
+              "label": "完全不擔心",
+              "icon": "😀"
+            },
+            {
+              "value": 2,
+              "label": "有一點擔心",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 4,
+              "label": "很擔心",
+              "icon": "🙁"
+            },
+            {
+              "value": 5,
+              "label": "非常擔心",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "anxietyAfter",
+          "part": "討論之後",
+          "noAvg": true,
+          "reportLabel": "SDM 後焦慮程度",
+          "text": "**討論之後**，您對手術前後的用藥還有多擔心？",
+          "choices": [
+            {
+              "value": 1,
+              "label": "完全不擔心",
+              "icon": "😀"
+            },
+            {
+              "value": 2,
+              "label": "有一點擔心",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 4,
+              "label": "很擔心",
+              "icon": "🙁"
+            },
+            {
+              "value": 5,
+              "label": "非常擔心",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "overall",
+          "part": "討論之後",
+          "reportLabel": "整體滿意度",
+          "text": "整體來說，您對這次的說明和討論**滿意**嗎？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "非常滿意",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "滿意",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "不滿意",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "非常不滿意",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "who",
+          "part": "最後一題",
+          "reportLabel": "填寫人",
+          "text": "今天是**誰**填寫這份問卷？",
+          "choices": [
+            {
+              "value": "self",
+              "label": "手術者本人",
+              "icon": "🙋"
+            },
+            {
+              "value": "family",
+              "label": "家屬",
+              "icon": "👨‍👩‍👧"
+            },
+            {
+              "value": "helped",
+              "label": "醫護人員協助填寫",
+              "icon": "🧑‍⚕️"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "surveyComment",
+      "audience": "survey",
+      "type": "form",
+      "nav": "建議",
+      "title": "還有其他建議嗎？",
+      "intro": "沒有的話，直接按「送出」。",
+      "speak": "如果還有其他建議，可以寫在這裡。沒有的話，直接按「送出」。",
+      "fields": [
+        {
+          "id": "comment",
+          "label": "建議（可以不填）",
+          "type": "textarea",
+          "placeholder": "例如：字可以再大一點"
+        }
+      ]
+    },
+    {
+      "id": "drugInfo",
+      "type": "content",
+      "audience": "reference",
+      "nav": "認識藥物",
+      "title": "SGLT2 抑制劑是什麼藥？",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "這類藥物讓身體把多餘的**糖從尿液排掉**，同時排出一些鹽分和水分。"
+        },
+        {
+          "kind": "table",
+          "rows": [
+            [
+              "用來治療",
+              "第 2 型糖尿病、**心臟衰竭**、**慢性腎臟病**"
+            ],
+            [
+              "好處",
+              "控制血糖，並且**保護心臟和腎臟**"
+            ],
+            [
+              "要注意",
+              "身體缺糖、禁食太久時，可能發生「**正常血糖酮酸中毒**」"
+            ]
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "info",
+          "title": "很多人吃這個藥，不是為了糖尿病",
+          "text": "心臟衰竭、慢性腎臟病的人，就算沒有糖尿病，醫師也常開這個藥來保護心臟和腎臟。"
+        },
+        {
+          "kind": "table",
+          "header": [
+            "常見藥名（商品名）",
+            "成分"
+          ],
+          "rows": [
+            [
+              "Forxiga 福適佳、Xigduo XR、Qtern",
+              "dapagliflozin"
+            ],
+            [
+              "Jardiance 恩排糖、Synjardy、Glyxambi、Trijardy XR",
+              "empagliflozin"
+            ],
+            [
+              "Invokana",
+              "canagliflozin"
+            ],
+            [
+              "Steglatro、Segluromet、Steglujan",
+              "ertugliflozin（停藥要 4 天）"
+            ]
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "成分名稱的結尾都是「**-gliflozin**」，可以看藥袋上的英文藥名。"
+        }
+      ]
+    },
+    {
+      "id": "dka",
+      "type": "content",
+      "audience": "reference",
+      "nav": "酮酸中毒",
+      "title": "什麼是「正常血糖酮酸中毒」？",
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "吃這類藥時，糖一直從尿液排掉，身體缺糖就會**分解脂肪當能量**，產生「酮體」。酮體太多，血液變酸，就是**酮酸中毒**。"
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "為什麼危險？",
+          "text": "因為糖都從尿裡排掉了，**血糖看起來不高**，很容易被忽略。所以叫做「正常血糖」酮酸中毒。"
+        },
+        {
+          "kind": "list",
+          "title": "比較容易發生的情況",
+          "items": [
+            "有**第 2 型糖尿病**（沒有糖尿病的人很少發生）",
+            "血糖控制不好（糖化血色素超過 8）、有打胰島素、以前得過酮酸中毒",
+            "**禁食很久**、喝水太少、生病",
+            "吃**生酮飲食、極低醣飲食**、減重手術前後",
+            "心臟手術、大手術"
+          ]
+        },
+        {
+          "kind": "callout",
+          "tone": "warn",
+          "title": "出現這些症狀，要馬上告訴醫護人員",
+          "text": "**噁心、嘔吐、肚子痛**、很喘、很累、意識不清。就算量血糖不高，也要抽血檢查。"
+        },
+        {
+          "kind": "text",
+          "text": "及早發現的話，用點滴補充**糖分和胰島素**就能有效治療。"
+        }
+      ]
+    },
+    {
+      "id": "options",
+      "type": "options",
+      "audience": "reference",
+      "nav": "選項介紹",
+      "title": "繼續吃 vs. 停藥",
+      "intro": "兩種做法各有好處和風險。要不要停，要看您的糖尿病、心臟腎臟狀況和手術大小。"
+    },
+    {
+      "id": "compare",
+      "type": "compare",
+      "audience": "reference",
+      "nav": "比較表",
+      "title": "繼續吃、停藥比一比",
+      "rows": [
+        {
+          "label": "酮酸中毒的機會",
+          "values": {
+            "continue": "可能稍高（第 2 型糖尿病、禁食久的人較明顯）",
+            "stop": "較低，但不會完全消失"
+          }
+        },
+        {
+          "label": "心臟、腎臟的保護",
+          "values": {
+            "continue": "保留",
+            "stop": "暫時失去"
+          }
+        },
+        {
+          "label": "手術後腎臟受傷",
+          "values": {
+            "continue": "研究中比較少（觀察性研究）",
+            "stop": "—"
+          }
+        },
+        {
+          "label": "抽血監測",
+          "values": {
+            "continue": "手術中、手術後可能要多抽血",
+            "stop": "心臟、減重手術仍要抽血"
+          }
+        },
+        {
+          "label": "比較適合",
+          "values": {
+            "continue": "沒有糖尿病、小手術或大腸鏡、合併心臟衰竭或腎臟病",
+            "stop": "第 1 型糖尿病、吃極低醣飲食、沒有心腎病的糖尿病人做心臟手術"
+          }
+        }
+      ],
+      "note": "※ 以上整理自 2026 年 SPAQI 多專科共識，多數證據來自觀察性研究。最後怎麼做，請和麻醉醫師討論。"
+    },
+    {
+      "id": "care",
+      "type": "content",
+      "audience": "reference",
+      "nav": "注意事項",
+      "title": "手術前後要注意什麼？",
+      "blocks": [
+        {
+          "kind": "phases",
+          "items": [
+            {
+              "title": "手術前",
+              "icon": "📋",
+              "points": [
+                "照醫師說的方式**繼續吃或停藥**，要停的話記下**最後一次吃藥的日期**",
+                "**不要自己停掉**胰島素或其他降血糖藥",
+                "不要開始生酮或極低醣飲食（除非醫師安排）"
+              ]
+            },
+            {
+              "title": "手術當天",
+              "icon": "🏥",
+              "points": [
+                "禁食時間照醫護人員說的，**不要自己延長**",
+                "可以喝清流質的時間內，依醫護人員指示**喝水或含糖的清流質**",
+                "告訴醫護人員您最後一次吃藥的時間"
+              ]
+            },
+            {
+              "title": "手術後",
+              "icon": "🛏️",
+              "points": [
+                "**恢復正常吃東西**後，經醫師確認再恢復吃藥",
+                "減重手術後還在吃限醣飲食時，**先不要恢復**",
+                "**噁心、嘔吐、肚子痛**、很喘或意識不清，要**馬上告訴醫護人員**；出院後請聯絡開藥醫師"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "refs",
+          "title": "參考文獻",
+          "items": [
+            "Oprea AD, Mohamed B, Hepner DL, et al. Perioperative management of patients taking sodium-glucose cotransporter 2 inhibitors: SPAQI multidisciplinary consensus statement. Br J Anaesth. 2026;136:1776–99.",
+            "Garcia B, Dixit AA, Legrand M. Balancing the evidence with the SPAQI recommendations: from perioperative discontinuation towards continuation of SGLT2 inhibitors. Br J Anaesth. 2026;137:413–9.",
+            "Rüggeberg A, Camilleri Podesta AM. Comment on Br J Anaesth 2026;136:1776–99. Br J Anaesth. 2026;137:1277–9."
+          ]
+        }
+      ]
+    }
+  ],
+  "survey": {
+    "title": "滿意度調查",
+    "thanks": "謝謝您的回饋！醫護團隊已經收到，會用來改善這個網頁。",
+    "speak": "每一題，請點選最符合您感受的答案。"
+  }
+}

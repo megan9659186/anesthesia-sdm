@@ -1,7 +1,7 @@
 /* SDM 共用引擎：依 /api/modules/<id> 回傳的 config.json 自動產生每一頁。
    支援的頁面類型（step.type）：content / form / checklist / options / compare / quiz / preference / decision / guide / result / summary
    - guide：一次一題的大按鈕問答（點選後自動跳下一題），適合長者
-   - result：依 guide 的回答算出建議結果（例如適合哪一種藥物）
+   - result：依 guide 的回答算出建議結果（例如適合哪一種藥物）；有 rules 時改用「規則表」逐條比對，結果寫在 outcomes
    三種模式：
    - 病人端 /sdm/<主題>：顯示沒有 audience 的頁面，送出後產生回條編號
    - 醫護討論 /staff/r/<填寫ID>：先顯示病人填寫內容，再帶病人走完 audience 為 "staff" 的頁面，儲存討論結果
@@ -357,7 +357,7 @@
     }
     // 病人端 guide 的回答：符合的身體狀況與在意的事算給 result 的「適合」選項；preferUnless（例如費用不行）算給另一個選項
     for (const rs of cfg.steps.filter(x => x.type === 'result' && !x.audience)) {
-      const r = computeResult(rs); if (!r) continue;
+      const r = computeResult(rs); if (!r || rs.outcomes) continue;
       const to = rs.suitable.option, other = rs.other.option;
       if (to in tally) tally[to] += r.risk.length + r.prefer.length;
       if (r.costConcern && other in tally) tally[other]++;
@@ -394,7 +394,10 @@
   // 題目可設 auto：例如 { "field": "basic.age", "gte": 65 }，已填年齡就自動回答、不再問
   const getPath = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
   // auto 也可以是 { "bmi": ["basic.height", "basic.weight"], "gte": 30 }：依身高（公分）、體重（公斤）算 BMI；填「不知道」→ 回答 unknown
+  // auto 也可以是 { "daysUntil": "basic.examDate", "gte": 3 }：距離該日期還有幾天（以填寫當天計算；醫護端以病人送出那天計算）
+  const refDay = () => { const d = STAFF && patientRecord?.created_at ? new Date(patientRecord.created_at) : new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const autoVal = (answers, au) => {
+    if (au.daysUntil) { const v = String(getPath(answers, au.daysUntil) || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined; const [y, m, d] = v.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - refDay()) / 864e5); }
     if (au.bmi) { const [h, w] = au.bmi.map(k => getPath(answers, k)); if (h === 'unknown' || w === 'unknown') return 'unknown'; return typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
     const v = getPath(answers, au.field); return typeof v === 'number' ? v : undefined;
   };
@@ -404,6 +407,16 @@
   }
   // onlyIf：{ "none": ["age65", ...] } → 這些題目都沒有回答「是」時才問（例如沒有任何適應症時，才問想不想了解）
   // 篩選規則（public/sdm.js、server.js、tools/build-trial.py 三處相同）
+  // 條件（onlyIf.when、規則表的 when）：{ 題號: 值 或 [值…] } 全部符合才成立；{ "any": [條件, 條件…] } 其中一個成立即可
+  const condMatch = (c, a) => Object.entries(c || {}).every(([k, v]) => k === 'any' ? v.some(x => condMatch(x, a)) : (Array.isArray(v) ? v : [v]).includes(a[k]));
+  // 規則表：rules 由上往下比對，第一條成立的就是結果；規則裡可再放 rules（例如「要停藥」再細分「時間夠不夠」）
+  // why：結果頁「因為您提到」要列出的題號（預設為 when 裡的題號）
+  function ruleEval(rs, a) {
+    const whyOf = r => (r.why || Object.keys(r.when || {}).filter(k => k !== 'any'));
+    const pick = rules => { for (const r of rules || []) if (condMatch(r.when, a)) { const sub = pick(r.rules); return sub ? { outcome: sub.outcome || r.outcome, why: [...whyOf(r), ...sub.why] } : { outcome: r.outcome, why: whyOf(r) }; } return null; };
+    const hit = pick(rs.rules) || { outcome: rs.default, why: [] };
+    return { outcome: hit.outcome, why: [...new Set(hit.why)].filter(id => a[id] != null) };
+  }
   // risk：身體狀況，weight 為分數（預設 1），合計達 result 的 riskAtLeast 才算符合
   // exclude：true 表示回答「是」就排除；也可以是值的陣列，例如 ["ercp"]、["no"]
   // onlyIf：{ none: [題號…] } 這些題都沒回答「是」才問；{ notMet: true } 身體狀況分數未達標才問；{ notExcluded: true } 沒有排除條件才問
@@ -418,6 +431,7 @@
       if (o.none && o.none.some(id => a[id] === 'yes')) return false;
       if (o.notMet && baseMet) return false;
       if (o.notExcluded && baseEx) return false;
+      if (o.when && !condMatch(o.when, a)) return false;
       return true; };
     const live = g.questions.filter(asked);
     const risk = live.filter(q => q.risk && yes(q)), prefer = live.filter(q => q.prefer && yes(q)), exclude = live.filter(q => exVals(q).includes(a[q.id]));
@@ -436,7 +450,7 @@
     if (q.type === 'slider') return sliderHtml(s, q, qs, i, a[q.id]);
     const choices = q.choices || s.choices;
     return `<div class="card gq" data-q="${esc(q.id)}">
-      <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
+      <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題${s.questions.some(x => x.onlyIf?.when) ? '' : `／共 ${qs.length} 題`}</span></div>
       ${q.icon ? `<div class="gq-icon" aria-hidden="true">${ico(q.icon)}</div>` : ''}
       <div class="gq-text">${md(q.text)}</div>
       ${q.hint ? `<div class="gq-hint">${md(q.hint)}</div>` : ''}
@@ -510,7 +524,12 @@
     const g = cfg.steps.find(x => x.id === rs.from); if (!g) return null;
     autoFill(g);
     const a = ans(g.id);
-    const { risk, prefer, exclude, score } = screenEval(g, rs, a);  // 沒問到的題目（onlyIf 不成立）不算
+    const ev = screenEval(g, rs, a), { risk, prefer, exclude, score } = ev;  // 沒問到的題目（onlyIf 不成立）不算
+    if (rs.rules) {  // 規則表：flag 為 true 的結果列為「需要討論」
+      const live = Object.fromEntries(Object.entries(a).filter(([k]) => { const q = g.questions.find(x => x.id === k); return !q || ev.asked(q); }));
+      const { outcome, why } = ruleEval(rs, live), box = rs.outcomes?.[outcome] || {};
+      return { outcome, suitable: !!box.flag, excluded: false, option: box.option || null, risk: [], prefer: [], exclude: [], reasons: why.map(id => g.questions.find(q => q.id === id)).filter(Boolean), costConcern: false };
+    }
     // preferUnless：{ "cost": "no" } 或拉條 { "cost": { "lte": -1 } }
     const match = (v, c) => c && typeof c === 'object' ? typeof v === 'number' && (c.lte == null || v <= c.lte) && (c.gte == null || v >= c.gte) : v === c;
     const blocked = Object.entries(rs.preferUnless || {}).some(([k, c]) => match(a[k], c));
@@ -519,18 +538,28 @@
     const suitable = !excluded && (score >= (rs.riskAtLeast ?? 1) || (!blocked && prefer.length >= (rs.preferAtLeast ?? 1)));
     return { suitable, excluded, option: (suitable ? rs.suitable : rs.other).option, risk, prefer, exclude, costConcern: blocked };
   }
-  const resultBox = (rs, r) => r.suitable ? rs.suitable : r.excluded && rs.excluded ? rs.excluded : rs.other;
+  const resultBox = (rs, r) => rs.outcomes ? rs.outcomes[r.outcome] || {} : r.suitable ? rs.suitable : r.excluded && rs.excluded ? rs.excluded : rs.other;
+  // 結果頁「因為您提到」的小標籤：選項可設 short；是／不是題可設 short（是）、shortNo（不是）、shortUnknown（不知道）
+  function reasonText(g, q) {
+    const v = ans(g.id)[q.id], c = (q.choices || []).find(x => x.value === v);
+    if (c) return c.short || c.label;
+    return v === 'no' ? q.shortNo || q.short || q.text : v === 'unknown' ? q.shortUnknown || q.short || q.text : q.short || q.text;
+  }
   function resultCard(rs, { staff = false } = {}) {
     const r = computeResult(rs); if (!r) return '';
     const box = resultBox(rs, r);
     const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
-    const reasons = r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
+    const reasons = rs.outcomes ? r.reasons : r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
+    const g = cfg.steps.find(x => x.id === rs.from);
+    const staffTag = rs.outcomes ? `：${box.chip || box.title}${box.flag ? '，需要討論' : ''}` : r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : '';
     return `<div class="card res ${r.suitable ? 'yes' : 'no'}" style="--c:${esc(color)}">
       <div class="res-icon" aria-hidden="true">${ico(box.icon)}</div>
-      ${staff ? `<div class="res-staff">病人端結果${r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : ''}</div>` : ''}
+      ${staff ? `<div class="res-staff">病人端結果${md(staffTag)}</div>` : ''}
       <div class="res-title">${md(box.title)}</div>${box.subtitle ? `<div class="res-sub">${md(box.subtitle)}</div>` : ''}
-      ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(q.short || q.text)}</span>`).join('')}</div>` : ''}
+      ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(rs.outcomes ? reasonText(g, q) : q.short || q.text)}</span>`).join('')}</div>` : ''}
+      ${staff && box.staffNote ? `<div class="callout info" style="text-align:left">${md(box.staffNote)}</div>` : ''}
       ${staff ? '' : `<p>${md(box.text || '')}</p>`}
+      ${staff || !box.list ? '' : `<ul class="list res-list">${box.list.map(t => `<li>${md(t)}</li>`).join('')}</ul>`}
       ${r.costConcern && rs.costNote ? `<div class="callout warn" style="text-align:left">${md(rs.costNote)}</div>` : ''}
       ${staff || !box.next ? '' : `<div class="res-next">${md(box.next)}</div>`}</div>`;
   }
@@ -541,15 +570,16 @@
 
   // 醫護端：病人在 guide 的每一題回答
   function guideAnswersHtml(g, a, title) {
+    const rrs = resultOf(g), rr = rrs?.outcomes ? computeResult(rrs) : null;  // 規則表：結果依據的題目標紅
     const rows = g.questions.filter(q => a[q.id] != null).map(q => {
       if (q.type === 'slider') {
         const v = a[q.id], txt = v === 0 ? '兩邊差不多' : `${Math.abs(v) === 2 ? '非常' : '有點'}同意：${md(v < 0 ? q.left.text : q.right.text)}`;
         return `<div class="sum-row${q.prefer && v >= 1 ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}</div><div class="v">${txt}<small class="slv">（${v > 0 ? '+' : ''}${v}）</small></div></div>`;
       }
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
-      const hot = q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
+      const hot = rr ? rr.reasons.includes(q) : q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
-      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}）</small>` : ''}</div><div class="v">${c ? `${ico(c.icon)} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
+      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}${q.auto.daysUntil ? `，填寫時距離 ${autoVal(state.answers, q.auto)} 天` : ''}）</small>` : ''}</div><div class="v">${c ? `${ico(c.icon)} ${md(c.short || c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
     return rows.length ? `<div class="card"><h3 class="group-title">${md(title || g.title)}</h3>${rows.join('')}</div>` : '';
   }

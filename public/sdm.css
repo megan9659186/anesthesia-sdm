@@ -292,7 +292,7 @@ details.consent-more > summary { cursor: pointer; color: var(--brand); font-weig
 .gq-btn:hover { border-color: var(--brand); }
 .gq-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--brand-soft); border-color: var(--brand); }
 .gq-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; }
-.gq-choices.many .gq-btn { min-height: 64px; justify-content: flex-start; font-size: 1.15rem; }
+.gq-choices.many .gq-btn { min-height: 64px; justify-content: flex-start; font-size: 1.15rem; text-align: left; line-height: 1.45; }
 /* 3 個以內的選項（是／不是／不知道）並排，一眼看到全部答案 */
 .gq-choices.row { grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
 .gq-choices.row .gq-btn { flex-direction: column; gap: 4px; min-height: 108px; padding: 10px 4px; font-size: 1.2rem; line-height: 1.3; }
@@ -313,6 +313,7 @@ details.consent-more > summary { cursor: pointer; color: var(--brand); font-weig
 .reasons span { background: #fff; border: 2px solid var(--c, var(--line)); border-radius: 999px; padding: 2px 14px; font-size: .95rem; font-weight: 700; }
 .res p { margin: 8px 0; }
 .res-next { background: #fff; border-radius: 12px; padding: 10px 14px; margin-top: 10px; font-weight: 700; }
+.res .res-list { text-align: left; display: inline-block; margin: 6px auto 4px; }
 .more-title { font-size: 1.1rem; color: var(--muted); margin: 22px 0 8px; }
 details.more { padding: 0; }
 details.more > summary { cursor: pointer; padding: 16px 18px; font-weight: 700; min-height: 60px; list-style: none; display: flex; align-items: center; gap: 10px; }

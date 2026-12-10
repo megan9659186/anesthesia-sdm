@@ -48,7 +48,8 @@ sdm-platform/
 ├── public/                   ← 病人端引擎 + 後台（共用，不用改）
 ├── data/sdm.db               ← 所有填寫資料（SQLite，自動建立，請定期備份）
 └── modules/
-    ├── remimazolam/          ← 目前的主題
+    ├── remimazolam/          ← 鎮靜藥物選擇（Remimazolam vs 傳統）
+    ├── sglt2i/               ← 手術前 SGLT2 抑制劑要不要停（規則表結果，草稿）
     │   ├── config.json       ← 所有內容都在這裡
     │   └── assets/           ← 圖片、影片、logo
     └── _template/            ← 新主題範本（底線開頭的資料夾不會上線）
@@ -101,7 +102,14 @@ config.json 裡加上 `"audience": "staff"` 的頁面只出現在醫護討論頁
 | `guide` | **一次一題**的大按鈕問答（適合長者）；題目可設 `risk`（身體狀況）、`prefer`（在意的事）、`auto`（例如依年齡自動回答）、各題自訂 `choices`（數字值會算平均分數） | 各題「是」比例或平均分數 |
 | `guide` 的拉條題 | 題目加 `"type": "slider"`、`left`／`right`（各一個理由與 `option`）：左右各一個理由，點數字或拖動（放開後自動跳下一題），值 -2～+2（負數同意左邊、正數同意右邊）；+1、+2 視同「是」，`preferUnless` 可寫 `{ "cost": { "lte": -1 } }` | 各格人數、拉條平均 |
 | `result` | 依 `from` 指定的 guide 回答給出建議：`risk` 符合 `riskAtLeast` 項以上，或 `prefer` 符合 `preferAtLeast` 項以上且沒有 `preferUnless` 的回答 → `suitable`，否則 `other`；伺服器送出時會重算一次存起來；`more` 可列出 reference 頁放在「想多了解」 | 結果分布 |
+| `result` 的規則表 | 有 `rules` 時不用分數，改成**逐條比對**：`rules` 由上往下，第一條 `when` 成立的規則決定結果 `outcome`，結果的畫面寫在 `outcomes`（`title`、`text`、`list`、`next`、`speak`、`chip` 醫護清單標籤、`staffNote` 只給醫護看、`flag: true` 列為需要討論）；沒有規則成立時用 `default`。`when` 寫法：`{ "題號": 值 或 [值…] }` 全部符合才成立，`{ "any": [條件, 條件] }` 其中一個成立即可；規則裡可再放 `rules` 細分；`why` 為「因為您提到」列出的題號。範例見 `modules/sglt2i` | 各結果人數與比例 |
 | `summary` | 確認送出，產生回條編號（可列印）；`afterSubmitTips` 送出後的提醒、`surveyCta` 滿意度按鈕文字 | — |
+
+`guide` 題目的其他設定：
+- `"onlyIf": { "when": { "dm": ["t2"] } }`：前面的回答符合才問這一題（有這種題目時，不顯示總題數）
+- `"auto": { "daysUntil": "basic.examDate", "gte": 3 }`：依手術日期自動回答「距離手術 3 天以上」（以病人填寫當天計算）
+- 選項可設 `short`（結果頁與醫護端顯示的短標籤）；是／不是題可設 `short`、`shortNo`、`shortUnknown`
+- 最上層 `"dateWord": "手術"`：醫護清單的日期稱呼（預設「檢查」）
 
 表單欄位的其他設定：
 - `"type": "consent"`：個資告知＋同意勾選，`notice` 為告知內容（陣列，一段一項），`required: true` 時不勾選就不能往下（伺服器也會檢查）

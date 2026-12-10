@@ -54,6 +54,30 @@ samples = [
                      'satisfaction': { 'easy': 5, 'understand': 4, 'time': 4, 'q1': 'yes', 'q2': 'yes', 'helpful': 5, 'anxietyBefore': 4, 'anxietyAfter': 2, 'overall': 5, 'who': 'self' },
                      'surveyComment': { 'comment': '一題一題很好按，字很大看得清楚。' } }) },
 ]
+# SGLT2 抑制劑主題的範例病人
+if mid == 'sglt2i':
+    R = lambda outcome, reasons, flag=False, option=None: { 'outcome': outcome, 'suitable': flag, 'excluded': False, 'option': option, 'risk': [], 'prefer': [], 'exclude': [], 'reasons': reasons, 'costConcern': False }
+    samples = [
+      { 'id': 'demo1', 'receipt': '範例-A7K2', 'module_id': mid, 'created_at': iso(0.2), 'viewed_at': None, 'viewed_by': None, 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+        'answers': ans({ 'name': '範例病人甲', 'idLast4': '6789', 'age': 68, 'sex': 'M', 'examDate': md(1) },
+                       { 'drug': 'dapa', 'surgery': 'cardiac', 'dm': 't2', 'hf': 'no', 'ckd': 'no', 'diet': 'no', 'insulin': 'yes', 'a1c': 'yes', 'days3': 'no', 'days4': 'no' },
+                       R('stopLate', ['dm', 'surgery', 'hf', 'ckd', 'days3'], True, 'stop')) },
+      { 'id': 'demo2', 'receipt': '範例-Q9M4', 'module_id': mid, 'created_at': iso(3), 'viewed_at': iso(2.5), 'viewed_by': 'nurse01', 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+        'answers': ans({ 'name': '範例病人乙', 'idLast4': '1234', 'age': 59, 'sex': 'F', 'examDate': md(7) },
+                       { 'drug': 'empa', 'surgery': 'major', 'dm': 't2', 'hf': 'no', 'ckd': 'no', 'diet': 'no', 'longFast': 'no', 'insulin': 'no', 'a1c': 'no', 'days3': 'yes', 'days4': 'yes' },
+                       R('discussContinue', ['dm', 'surgery', 'hf', 'ckd'], True, 'continue')) },
+      { 'id': 'demo4', 'receipt': '範例-W2P6', 'module_id': mid, 'created_at': iso(5), 'viewed_at': None, 'viewed_by': None, 'discussed_at': None, 'discussed_by': None, 'survey_at': None, 'decision': None,
+        'answers': ans({ 'name': '範例病人丁', 'idLast4': '4321', 'age': 74, 'sex': 'M', 'examDate': md(3) },
+                       { 'drug': 'dapa', 'surgery': 'major', 'dm': 'none', 'diet': 'no', 'longFast': 'no', 'days3': 'yes', 'days4': 'no' },
+                       R('continue', ['dm', 'surgery'], False, 'continue')) },
+      { 'id': 'demo3', 'receipt': '範例-H3T8', 'module_id': mid, 'created_at': iso(26), 'viewed_at': iso(25), 'viewed_by': 'drwang', 'discussed_at': iso(24), 'discussed_by': 'drwang', 'survey_at': iso(23.5), 'decision': None,
+        'answers': ans({ 'name': '範例病人丙', 'idLast4': '5550', 'age': 66, 'sex': 'F', 'examDate': md(-1) },
+                       { 'drug': 'empa', 'surgery': 'cardiac', 'dm': 't2', 'hf': 'yes', 'ckd': 'no', 'diet': 'no', 'insulin': 'no', 'a1c': 'no', 'days3': 'yes', 'days4': 'yes' },
+                       R('continueHeartKidney', ['dm', 'surgery', 'hf'], False, 'continue'),
+                       { 'discussion': { 'role': 'anesthesiologist', 'with': ['patient', 'family'], 'plan': 'continue', 'monitor': ['intraop', 'postop', 'bmp2', 'dexIns', 'edu'] },
+                         'satisfaction': { 'easy': 5, 'understand': 4, 'time': 5, 'q1': 'no', 'q2': 'yes', 'helpful': 5, 'anxietyBefore': 4, 'anxietyAfter': 2, 'overall': 5, 'who': 'self' },
+                         'surveyComment': { 'comment': '原本以為一定要停藥，現在比較清楚了。' } }) },
+    ]
 mods = [{ 'id': mid, 'title': cfg['title'], 'subtitle': cfg.get('subtitle'), 'icon': cfg.get('icon') }]
 
 shim = """
