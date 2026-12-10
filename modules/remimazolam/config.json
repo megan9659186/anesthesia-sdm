@@ -252,22 +252,22 @@
             {
               "value": "egd",
               "label": "胃鏡",
-              "icon": "svg:stomach"
+              "icon": "svg:exam_egd"
             },
             {
               "value": "colon",
               "label": "大腸鏡",
-              "icon": "svg:intestine"
+              "icon": "svg:exam_colon"
             },
             {
               "value": "both",
               "label": "胃鏡＋大腸鏡",
-              "icon": "➕"
+              "icon": "svg:exam_both"
             },
             {
               "value": "ercp",
               "label": "ERCP（膽胰管攝影）",
-              "icon": "🩺"
+              "icon": "svg:exam_ercp"
             }
           ]
         },
