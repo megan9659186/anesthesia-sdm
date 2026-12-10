@@ -202,7 +202,7 @@
         if (s.type === 'guide') for (const qq of s.questions) {
           const c = (qq.choices || s.choices || []).find(x => x.value === a[qq.id]); if (!c) continue;
           const low = typeof c.value === 'number' && c.value <= 2;
-          items.push(`<span class="sv-item${low ? ' low' : ''}">${esc(qq.reportLabel || strip(qq.text))}：<b>${esc(c.icon || '')} ${esc(c.label)}</b></span>`);
+          items.push(`<span class="sv-item${low ? ' low' : ''}">${esc(qq.reportLabel || strip(qq.text))}：<b>${esc(/^svg:/.test(c.icon || '') ? '' : c.icon || '')} ${esc(c.label)}</b></span>`);
         }
         if (s.type === 'form') for (const f of s.fields) if (a[f.id]) notes.push(`<div class="sv-note">💬 ${esc(a[f.id])}</div>`);
       }

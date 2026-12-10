@@ -29,6 +29,12 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 只允許 **粗體** 與 <br>，其餘一律跳脫，避免設定檔內容造成 XSS
   const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/&lt;br\s*\/?&gt;/g, '<br>');
+  // 內建圖示：沒有合適 emoji 的器官圖，config 的 icon 寫 "svg:stomach" 這種格式（舊電腦也能顯示）
+  const SVG_ICONS = {
+    stomach: '<path d="M27 3v12" stroke="#C2566B" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M27 13c-1 8-9 9-13 16-6 11 0 27 17 28 14 1 24-7 25-19 1-9-6-15-13-12-5 2-7 7-9 3-2-4-1-10-1-16z" fill="#F4A3B1" stroke="#C2566B" stroke-width="3" stroke-linejoin="round"/><path d="M22 34c3 8 10 12 18 11" stroke="#E07A8E" stroke-width="2.5" stroke-linecap="round" fill="none"/>',
+    intestine: '<path d="M12 56V20q0-9 9-9h22q9 0 9 9v28q0 7-7 7h-6" stroke="#C2566B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M12 56V20q0-9 9-9h22q9 0 9 9v28q0 7-7 7h-6" stroke="#E9909F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M22 24q5-6 10 0t10 0M22 33q5-6 10 0t10 0M22 42q5-6 10 0t10 0" stroke="#F4A3B1" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  };
+  const ico = v => { const m = /^svg:(\w+)$/.exec(v || ''); return m && SVG_ICONS[m[1]] ? `<svg class="svg-ico" viewBox="0 0 64 64" width="1.3em" height="1.3em" aria-hidden="true">${SVG_ICONS[m[1]]}</svg>` : esc(v || ''); };
   const ans = id => (state.answers[id] ??= {});
   const optName = (id, step) => [...cfg.options, ...(step?.extraChoices || [])].find(o => o.id === id)?.name ?? id;
   const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? '';
@@ -79,7 +85,7 @@
       case 'table':
         if (b.header) return `<div style="overflow-x:auto"><table class="grid"><thead><tr>${b.header.map(h => `<th>${md(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
         return `<table class="kv"><tbody>${b.rows.map(([k, v]) => `<tr><th>${md(k)}</th><td>${md(v)}</td></tr>`).join('')}</tbody></table>`;
-      case 'phases': return b.items.map(ph => `<div class="card phase"><div class="ph-icon" aria-hidden="true">${esc(ph.icon || '•')}</div><div><h3>${md(ph.title)}</h3><ul>${ph.points.map(p => `<li>${md(p)}</li>`).join('')}</ul></div></div>`).join('');
+      case 'phases': return b.items.map(ph => `<div class="card phase"><div class="ph-icon" aria-hidden="true">${ico(ph.icon || '•')}</div><div><h3>${md(ph.title)}</h3><ul>${ph.points.map(p => `<li>${md(p)}</li>`).join('')}</ul></div></div>`).join('');
       case 'refs': return `<div class="refs card"><div>${md(b.title || '參考文獻')}</div><ol>${b.items.map(i => `<li>${md(i)}</li>`).join('')}</ol></div>`;
       default: return '';
     }
@@ -431,12 +437,12 @@
     const choices = q.choices || s.choices;
     return `<div class="card gq" data-q="${esc(q.id)}">
       <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題／共 ${qs.length} 題</span></div>
-      ${q.icon ? `<div class="gq-icon" aria-hidden="true">${esc(q.icon)}</div>` : ''}
+      ${q.icon ? `<div class="gq-icon" aria-hidden="true">${ico(q.icon)}</div>` : ''}
       <div class="gq-text">${md(q.text)}</div>
       ${q.hint ? `<div class="gq-hint">${md(q.hint)}</div>` : ''}
       <div class="gq-choices${choices.length > 3 ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
         const on = a[q.id] === c.value;
-        return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${esc(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
+        return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
       }).join('')}</div></div>`;
   };
   // ---------- 左右拉條（guide 的 type: "slider"）----------
@@ -520,7 +526,7 @@
     const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
     const reasons = r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
     return `<div class="card res ${r.suitable ? 'yes' : 'no'}" style="--c:${esc(color)}">
-      <div class="res-icon" aria-hidden="true">${esc(box.icon || '')}</div>
+      <div class="res-icon" aria-hidden="true">${ico(box.icon)}</div>
       ${staff ? `<div class="res-staff">病人端結果${r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : ''}</div>` : ''}
       <div class="res-title">${md(box.title)}</div>${box.subtitle ? `<div class="res-sub">${md(box.subtitle)}</div>` : ''}
       ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(q.short || q.text)}</span>`).join('')}</div>` : ''}
@@ -543,7 +549,7 @@
       const c = (q.choices || g.choices || []).find(x => x.value === a[q.id]);
       const hot = q.exclude ? (q.exclude === true ? ['yes'] : q.exclude).includes(a[q.id]) : q.risk || q.prefer ? a[q.id] === 'yes' : q.answer ? a[q.id] !== q.answer : false;
       const mark = q.answer ? (a[q.id] === q.answer ? ' ✔ 答對' : ' ✘ 答錯') : '';
-      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}）</small>` : ''}</div><div class="v">${c ? `${esc(c.icon || '')} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
+      return `<div class="sum-row${hot ? ' hot' : ''}"><div class="k">${md(q.reportLabel || q.short || q.text)}${autoKnown(q) ? `<small>（${esc(q.auto.label || '依年齡')}${q.auto.bmi && typeof autoVal(state.answers, q.auto) === 'number' ? `，BMI ${autoVal(state.answers, q.auto).toFixed(1)}` : ''}）</small>` : ''}</div><div class="v">${c ? `${ico(c.icon)} ${md(c.label)}` : esc(a[q.id])}${mark}</div></div>`;
     });
     return rows.length ? `<div class="card"><h3 class="group-title">${md(title || g.title)}</h3>${rows.join('')}</div>` : '';
   }

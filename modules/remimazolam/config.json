@@ -252,12 +252,12 @@
             {
               "value": "egd",
               "label": "胃鏡",
-              "icon": "👄"
+              "icon": "svg:stomach"
             },
             {
               "value": "colon",
               "label": "大腸鏡",
-              "icon": "🌀"
+              "icon": "svg:intestine"
             },
             {
               "value": "both",

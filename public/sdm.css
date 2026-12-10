@@ -374,3 +374,6 @@ details.more .more-body { padding: 0 18px 16px; }
 /* 數字欄位的「不知道」按鈕（例如不知道體重） */
 .unk-btn { margin-top: 8px; }
 input:disabled { background: var(--bg); color: var(--muted); }
+
+/* 內建 SVG 圖示（svg:stomach 等），和 emoji 對齊 */
+.svg-ico { display: inline-block; vertical-align: -0.25em; }
