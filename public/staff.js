@@ -12,7 +12,7 @@
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
   let cfg, rows = [], filter = 'todo';
-  let known = null, knownSurvey = null;   // 上一次載入時的 ID，用來找出「新進來」的病人與滿意度
+  let known = null, knownMax = null;   // 上一次載入時的 ID 與最晚送出時間，用來找出「新進來」的病人
   const fresh = new Set();                 // 這次開頁後新進來的，標示「新」
   const REFRESH_SEC = 15;
 
@@ -21,7 +21,7 @@
     $('#me').textContent = me.user; $('#adminLink').hidden = !me.admin;
     $('#mod').innerHTML = mods.map(m => `<option value="${esc(m.id)}">${esc(strip(m.title))}</option>`).join('');
     const last = store.get('sdm:staff:mod'); if (last && mods.some(m => m.id === last)) $('#mod').value = last;
-    $('#mod').onchange = () => { store.set('sdm:staff:mod', $('#mod').value); known = knownSurvey = null; load(); };
+    $('#mod').onchange = () => { store.set('sdm:staff:mod', $('#mod').value); known = knownMax = null; load(); };
     $('#days').onchange = () => load();
     // 指定檢查日期：年／月／日選單（預設今天；年份含去年到後年）
     const now = new Date(), Y = now.getFullYear();
@@ -56,17 +56,15 @@
     [cfg, rows] = await Promise.all([getJson(`/api/modules/${id}`), getJson(`/api/staff/list?module=${encodeURIComponent(id)}&days=${$('#days').value}${auto ? '&auto=1' : ''}`)]);
     // 填寫期間以「日曆日」計算：今天 = 今天 0 點以後填的；近 3 天 = 前天 0 點以後（伺服器回傳的是滾動 24 小時，試用版則是全部，這裡再篩一次）
     { const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - (Number($('#days').value) - 1)); rows = rows.filter(r => new Date(r.created_at) >= d0); }
-    // 找出新送出的病人、新填的滿意度 → 跳通知
-    const ids = new Set(rows.map(r => r.id)), sv = new Set(rows.filter(r => r.survey_at).map(r => r.id));
+    // 找出新送出的病人 → 標「新」、提醒音（只算比上次載入更晚送出的；切換填寫期間載入的舊資料不算）
+    const ids = new Set(rows.map(r => r.id));
     if (known) {
-      const arrived = [];
-      for (const r of rows) {
-        if (!known.has(r.id)) { fresh.add(r.id); arrived.push(r); const res = resultOf(r); toast(`🔔 ${nameOf(r)} 已填完資料${res ? `（${res.suitable ? '可考慮新一代藥物，需要討論' : res.excluded ? '有排除條件，請醫師評估' : '傳統藥物即可'}）` : ''}`, res?.suitable ? 'warn' : 'info', r.id); }
-        else if (sv.has(r.id) && !knownSurvey.has(r.id)) { const sc = surveyScore(r); toast(`⭐ 收到滿意度回饋：${nameOf(r)}${sc ? `（平均 ${sc.avg.toFixed(1)} 分）` : ''}`, 'good'); }
-      }
+      const arrived = rows.filter(r => !known.has(r.id) && (!knownMax || r.created_at > knownMax));
+      arrived.forEach(r => fresh.add(r.id));
       if (arrived.length) ring(arrived);
     }
-    known = ids; knownSurvey = sv;
+    known = ids;
+    knownMax = rows.reduce((m, r) => (r.created_at > m ? r.created_at : m), knownMax || '');
     $('#live').textContent = `● 自動更新中（每 ${REFRESH_SEC} 秒）　上次更新 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
     draw();
   }
@@ -84,16 +82,6 @@
     return v.length ? { avg: v.reduce((a, b) => a + b, 0) / v.length } : null;
   }
 
-  // 有病人 id 的通知做成連結，點了直接打開該病人；新病人通知停留較久（30 秒）
-  function toast(msg, tone = 'info', id = null) {
-    let box = $('#toasts'); if (!box) { box = document.createElement('div'); box.id = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
-    const el = document.createElement(id ? 'a' : 'div'); el.className = `toast ${tone}`; el.textContent = msg;
-    if (id) { el.href = `/staff/r/${encodeURIComponent(id)}`; el.insertAdjacentHTML('beforeend', '<span class="go">點這裡打開 →</span>'); }
-    else el.onclick = () => el.remove();
-    box.appendChild(el); setTimeout(() => el.remove(), id ? 30000 : 12000);
-    try { navigator.vibrate?.(150); } catch (e) {}
-  }
-
   // ---------- 填完提醒 ----------
   // 未查看：病人已送出、還沒有任何醫護人員打開，也還沒討論（舊資料沒有 viewed_at 欄位，視為已查看）
   const isUnseen = r => r.viewed_at === null && !r.discussed_at;
@@ -109,7 +97,6 @@
       if (alertOn) {
         beep();  // 按下時試播一次，同時解除瀏覽器的自動播放限制
         try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {}
-        toast('已開啟提醒：病人填完時會發出提示音；視窗在背景時也會跳出系統通知（需允許瀏覽器通知）', 'good');
       }
     };
     // 瀏覽器要求使用者先點過畫面才能播放聲音：第一次點擊時先準備好

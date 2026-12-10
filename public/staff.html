@@ -53,11 +53,6 @@
     .sv-items { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px 14px; font-size:15px; }
     .sv-item.low b { color:#B3261E; }
     .sv-note { grid-column:1 / -1; background:var(--bg); border-radius:8px; padding:6px 10px; font-size:15px; }
-    #toasts { position:fixed; right:16px; bottom:16px; left:16px; display:grid; justify-items:end; gap:8px; z-index:50; pointer-events:none; }
-    .toast { pointer-events:auto; max-width:460px; background:#1B2733; color:#fff; border-radius:12px; padding:12px 16px; box-shadow:0 6px 24px rgba(0,0,0,.25); font-size:16px; cursor:pointer; border-left:6px solid var(--brand); }
-    .toast.warn { border-left-color:#E0A100; } .toast.good { border-left-color:#2EB872; }
-    a.toast { display:block; color:#fff; text-decoration:none; }
-    a.toast .go { display:block; margin-top:4px; color:#FFD66B; font-weight:700; font-size:15px; }
     /* 提醒：病人已填完、還沒有醫護人員打開過 */
     #alert { background:#FFF3D6; border:2px solid #E0A100; border-radius:12px; padding:10px 14px; margin-bottom:14px; }
     #alert[hidden] { display:none; }
