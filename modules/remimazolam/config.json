@@ -252,12 +252,12 @@
             {
               "value": "egd",
               "label": "胃鏡",
-              "icon": "🫃"
+              "icon": "👄"
             },
             {
               "value": "colon",
               "label": "大腸鏡",
-              "icon": "🩻"
+              "icon": "🌀"
             },
             {
               "value": "both",
@@ -311,7 +311,7 @@
         {
           "id": "liverKidney",
           "part": "身體狀況",
-          "icon": "🫘",
+          "icon": "🧪",
           "exclude": true,
           "short": "有肝臟或腎臟疾病",
           "text": "有**肝臟或腎臟方面的疾病**嗎？",
