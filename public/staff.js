@@ -54,6 +54,8 @@
   async function load(auto = false) {
     const id = $('#mod').value;
     [cfg, rows] = await Promise.all([getJson(`/api/modules/${id}`), getJson(`/api/staff/list?module=${encodeURIComponent(id)}&days=${$('#days').value}${auto ? '&auto=1' : ''}`)]);
+    // 填寫期間以「日曆日」計算：今天 = 今天 0 點以後填的；近 3 天 = 前天 0 點以後（伺服器回傳的是滾動 24 小時，試用版則是全部，這裡再篩一次）
+    { const d0 = new Date(); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - (Number($('#days').value) - 1)); rows = rows.filter(r => new Date(r.created_at) >= d0); }
     // 找出新送出的病人、新填的滿意度 → 跳通知
     const ids = new Set(rows.map(r => r.id)), sv = new Set(rows.filter(r => r.survey_at).map(r => r.id));
     if (known) {
@@ -189,7 +191,7 @@
         <div class="who"><span class="nm">${esc(b.name || '（未填姓名）')}</span>　<span class="muted" style="font-weight:400;font-size:16px">${esc([b.age != null ? b.age + ' 歲' : '', labelOf(field('sex')?.options, b.sex)].filter(Boolean).join('・'))}</span></div>
         <span class="chips">${unseen ? '<span class="chip unseen">🆕 新填完・未查看</span>' : fresh.has(r.id) ? '<span class="chip new">新</span>' : ''}${r.discussed_at ? '<span class="chip done">已討論</span>' : '<span class="chip todo">待討論</span>'}${hasSurvey && r.discussed_at ? (r.survey_at ? `<span class="chip sv">⭐ 已回饋${sc ? ` ${sc.avg.toFixed(1)}` : ''}</span>` : '<span class="chip nosv">未回饋</span>') : ''}</span>
         ${res ? `<div class="res-line"><span class="chip ${res.suitable ? 'suit' : 'trad'}">${res.suitable ? '✅ 可考慮' : res.excluded ? '🩺 有排除條件・醫師評估' : '👍 建議'}${res.excluded && !res.suitable ? '' : esc(strip(resOpt?.short || resOpt?.name || ''))}${res.suitable && !r.discussed_at ? '・需要討論' : ''}</span>${res.costConcern ? '<span class="chip" style="background:var(--warn-soft);color:var(--warn)">💰 費用有困難</span>' : ''}</div>` : ''}
-        <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}${r.viewed_at && r.viewed_by && !r.discussed_at ? `<span>已查看：${esc(r.viewed_by)}</span>` : ''}
+        <div class="meta">${b.idLast4 ? `<span>身分證後四碼 ${esc(b.idLast4)}</span>` : ''}<span>填寫 ${esc(time)}</span>${exam ? `<span>${esc(exam)}</span>` : ''}${r.viewed_at && r.viewed_by && !r.discussed_at ? `<span>已查看：${esc(r.viewed_by)}</span>` : ''}
           ${chk ? `<span class="chip ${high ? 'risk' : ''}" style="${high ? '' : 'background:var(--bg)'}">風險 ${n} 項${high ? '・高風險' : ''}</span>` : ''}
           ${opt ? `<span>決定：${esc(strip(opt.short || opt.name))}（${esc(r.discussed_by || '')}）</span>` : ''}</div>
       </a>`;
@@ -219,7 +221,7 @@
       }
       return `<a class="row${fresh.has(r.id) ? ' fresh' : ''}" href="/staff/r/${encodeURIComponent(r.id)}">
         <div class="who">${esc(nameOf(r))}</div><span class="chips">${sc ? `<span class="chip sv">⭐ ${sc.avg.toFixed(1)} 分</span>` : ''}</span>
-        <div class="meta"><span>回條 ${esc(r.receipt)}</span><span>填寫 ${esc(t)}</span>${r.discussed_by ? `<span>討論：${esc(r.discussed_by)}</span>` : ''}</div>
+        <div class="meta"><span>填寫 ${esc(t)}</span>${r.discussed_by ? `<span>討論：${esc(r.discussed_by)}</span>` : ''}</div>
         <div class="sv-items">${items.join('')}</div>${notes.join('')}
       </a>`;
     }).join('') : '<div class="empty">目前還沒有滿意度回饋</div>';

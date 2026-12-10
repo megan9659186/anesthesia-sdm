@@ -251,7 +251,7 @@
   R.patientInfo = () => {
     const rec = patientRecord, rows = [];
     const t = new Date(rec.created_at).toLocaleString('zh-TW', { hour12: false });
-    let html = `<p><a href="/staff">← 回到病人清單</a></p><div class="card"><div class="sum-row"><div class="k">回條編號</div><div class="v">${esc(rec.receipt)}</div></div><div class="sum-row"><div class="k">填寫時間</div><div class="v">${esc(t)}</div></div>`
+    let html = `<p><a href="/staff">← 回到病人清單</a></p><div class="card"><div class="sum-row"><div class="k">填寫時間</div><div class="v">${esc(t)}</div></div>`
       + (rec.discussed_at ? `<div class="sum-row"><div class="k">上次討論</div><div class="v">${esc(new Date(rec.discussed_at).toLocaleString('zh-TW', { hour12: false }))}（${esc(rec.discussed_by || '')}）</div></div>` : '') + `</div>`;
     // 順序：想問醫師的問題 → 風險評估 → 基本資料（醫護最需要先看到的放最上面）
     const askHtml = [], riskHtml = [], infoHtml = [], surveyHtml = [];
@@ -550,7 +550,7 @@
 
   R.summary = s => {
     const hasSurvey = cfg.steps.some(x => x.audience === 'survey');
-    if (STAFF && state.saved) return `<div class="card receipt"><div style="font-size:3rem">✅</div><p>討論結果已儲存。</p><div>回條編號</div><div class="code">${esc(patientRecord.receipt)}</div>${summaryRows()}</div>
+    if (STAFF && state.saved) return `<div class="card receipt"><div style="font-size:3rem">✅</div><p>討論結果已儲存。</p>${summaryRows()}</div>
       ${hasSurvey ? (patientRecord.survey_at ? '<div class="callout info">這位病人已經填寫過滿意度。</div>' : surveyBox('請病人填寫滿意度', '病人手機上送出後的畫面，現在會出現「填寫滿意度」按鈕；也可以請病人掃描 QR Code，或把這台裝置交給病人填寫（約 1 分鐘）。填完後，醫護清單會馬上收到。')) : ''}
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><a class="btn ghost" href="/staff" style="text-decoration:none">回到病人清單</a></div>`;
     if (state.receipt) {
