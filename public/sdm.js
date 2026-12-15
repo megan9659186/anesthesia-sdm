@@ -723,7 +723,8 @@
     $('#btnNext').textContent = last ? (STAFF ? '儲存討論結果' : SURVEY ? '送出' : '確認送出') : state.idx === 0 && !STAFF && !SURVEY ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
     $('#btnNext').disabled = false;
     footer.hidden = !!(state.receipt || state.saved);
-    $('#btnPrev').style.visibility = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'hidden' : 'visible';
+    // 沒有「上一步」時（第一頁）整個拿掉，讓「開始」按鈕置中
+    $('#btnPrev').style.display = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'none' : '';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
     if (STAFF) drawSurveyQr();
     $('#btnDelete')?.addEventListener('click', () => { $('#delConfirm').hidden = false; $('#btnDelete').hidden = true; });
