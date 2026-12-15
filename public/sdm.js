@@ -598,7 +598,12 @@
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><a class="btn ghost" href="/staff" style="text-decoration:none">回到病人清單</a></div>`;
     if (state.receipt) {
       const tips = s.afterSubmitTips;
-      return `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>
+      // afterSubmitView: "result"：送出後不顯示「已送出」與回條編號，改顯示初步結果頁（給麻醉醫師看）
+      const rs = s.afterSubmitView === 'result' ? steps.find(x => x.type === 'result') : null;
+      const top = rs
+        ? `${s.afterSubmitTitle ? `<h1 class="step-title">${md(s.afterSubmitTitle)}</h1>` : ''}${s.afterSubmitIntro ? `<p class="intro">${md(s.afterSubmitIntro)}</p>` : ''}${R.result(rs)}`
+        : `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>`;
+      return `${top}
         ${surveyArea(s)}
         ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
         <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫</button></div>`;

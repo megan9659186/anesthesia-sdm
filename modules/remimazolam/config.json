@@ -389,10 +389,9 @@
       "type": "summary",
       "nav": "完成",
       "speak": "正在送出您的結果，請稍等。",
-      "speakAfterSubmit": "已經送出，謝謝您。醫護人員已經收到您的結果，等一下會和您討論。討論完之後，畫面上會出現「填寫滿意度」按鈕，請告訴我們您的感受。",
+      "speakAfterSubmit": "已經送出，謝謝您。下面是您的初步結果，請把這個畫面出示給麻醉醫師看。討論完之後，畫面上會出現「填寫滿意度」按鈕，請告訴我們您的感受。",
       "title": "送出給醫護人員",
       "intro": "按下面的「確認送出」，醫護人員就會收到您的結果。",
-      "afterSubmit": "已送出！麻醉醫師已經收到您的結果，等一下會和您討論。",
       "afterSubmitTips": {
         "title": "檢查前提醒",
         "items": [
@@ -403,7 +402,10 @@
       },
       "surveyCta": "已經和醫護人員討論完了，請按這裡填寫滿意度（約 1 分鐘）",
       "surveyWait": "請等待醫護人員和您討論",
-      "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。"
+      "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。",
+      "afterSubmitView": "result",
+      "afterSubmitTitle": "初步結果",
+      "afterSubmitIntro": "請把這個畫面出示給麻醉醫師看。"
     },
     {
       "id": "discussion",
