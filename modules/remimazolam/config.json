@@ -249,7 +249,7 @@
           "exclude": [
             "ercp"
           ],
-          "short": "ERCP 檢查時間可能超過 30 分鐘",
+          "short": "逆行性膽道攝影檢查時間可能超過 30 分鐘",
           "reportLabel": "檢查項目",
           "text": "這次要做的是**哪一種檢查**？",
           "choices": [
@@ -270,7 +270,7 @@
             },
             {
               "value": "ercp",
-              "label": "ERCP（膽胰管攝影）",
+              "label": "逆行性膽道攝影",
               "icon": "svg:exam_ercp"
             }
           ]
