@@ -633,7 +633,7 @@
     check(); surveyPoll = setInterval(check, 10000);
   }
   function surveyArea(s) {
-    if (!cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';
+    if (s.hideSurvey || !cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';  // hideSurvey：送出後不顯示等待討論／滿意度
     if (state.surveyState === 'filled') return '<div class="callout info no-print">滿意度已經填寫完成，謝謝您！</div>';
     if (state.surveyState === 'open') return `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>`;
     return `<div class="card wait-box no-print"><div class="wait-dot" aria-hidden="true"></div><div><b>${md(s.surveyWait || '請等待醫護人員和您討論')}</b>
@@ -721,7 +721,7 @@
     $('#btnDelete')?.addEventListener('click', () => { $('#delConfirm').hidden = false; $('#btnDelete').hidden = true; });
     $('#btnDeleteNo')?.addEventListener('click', () => { $('#delConfirm').hidden = true; $('#btnDelete').hidden = false; });
     $('#btnDeleteYes')?.addEventListener('click', deleteRecord);
-    if (!STAFF && !SURVEY && state.receipt) watchDiscussed();
+    if (!STAFF && !SURVEY && state.receipt && !steps.find(x => x.type === 'summary')?.hideSurvey) watchDiscussed();
     window.scrollTo(0, 0);
   }
 
