@@ -262,10 +262,10 @@
 
   // 醫護模式第一頁：病人填寫內容重點
   // 表單填寫內容（基本資料）做成摘要卡片：醫護討論頁、病人送出後畫面共用
-  function formInfoHtml(s, a, title) {
+  function formInfoHtml(s, a, title, strip = '') {
     const rest = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && !['scale', 'consent', 'textarea'].includes(f.type));
     const val = f => { const v = a[f.id]; if (v === 'unknown') return '不確定'; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
-    return rest.length ? `<div class="card"><h3 class="group-title">${md(title || s.title)}</h3>${rest.map(f => `<div class="sum-row"><div class="k">${md(f.reportLabel || f.label)}</div><div class="v">${esc(val(f))}</div></div>`).join('')}</div>` : '';
+    return rest.length ? `<div class="card"><h3 class="group-title">${md(title || s.title)}</h3>${rest.map(f => `<div class="sum-row"><div class="k">${md(strip ? (f.reportLabel || f.label).split(strip).join('') : f.reportLabel || f.label)}</div><div class="v">${esc(val(f))}</div></div>`).join('')}</div>` : '';
   }
   R.patientInfo = () => {
     const rec = patientRecord, rows = [];
@@ -609,7 +609,7 @@
       const top = rs
         ? `${s.afterSubmitTitle ? `<h1 class="step-title">${md(s.afterSubmitTitle)}</h1>` : ''}${s.afterSubmitIntro ? `<p class="intro">${md(s.afterSubmitIntro)}</p>` : ''}${resultCard(rs, { after: true })}`
           // afterSubmitDetails：再列出病人填的基本資料與每一題回答，給醫師看
-          + (s.afterSubmitDetails ? steps.filter(x => x.type === 'form').map(x => formInfoHtml(x, ans(x.id))).join('') + steps.filter(x => x.type === 'guide').map(x => guideAnswersHtml(x, ans(x.id), s.afterSubmitAnswersTitle || '您的回答')).join('') : '')
+          + (s.afterSubmitDetails ? steps.filter(x => x.type === 'form').map(x => formInfoHtml(x, ans(x.id), '', s.afterSubmitLabelStrip)).join('') + steps.filter(x => x.type === 'guide').map(x => guideAnswersHtml(x, ans(x.id), s.afterSubmitAnswersTitle || '您的回答')).join('') : '')
         : `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>`;
       return `${top}
         ${surveyArea(s)}

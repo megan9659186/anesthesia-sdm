@@ -408,7 +408,8 @@
       "afterSubmitIntro": "請把這個畫面出示給麻醉醫師看。",
       "hideSurvey": true,
       "afterSubmitDetails": true,
-      "afterSubmitAnswersTitle": "病史與檢查資訊"
+      "afterSubmitAnswersTitle": "病史與檢查資訊",
+      "afterSubmitLabelStrip": "檢查者的"
     },
     {
       "id": "discussion",
