@@ -361,8 +361,8 @@
         "option": "traditional",
         "icon": "👍",
         "title": "使用傳統鎮靜藥物就可以",
-        "text": "依照您的回答，**傳統鎮靜藥物對您是安全、合適的選擇**。",
-        "speak": "依照您的回答，傳統鎮靜藥物對您是安全、合適的選擇。沒有問題的話，請按「確認完成」。"
+        "text": "依照您的回答，**傳統鎮靜藥物對您是合適的選擇**。",
+        "speak": "依照您的回答，傳統鎮靜藥物對您是合適的選擇。沒有問題的話，請按「確認完成」。"
       },
       "reasonsTitle": "因為您提到：",
       "excluded": {
@@ -402,7 +402,9 @@
       "afterSubmitView": "result",
       "afterSubmitTitle": "初步結果",
       "afterSubmitIntro": "請把這個畫面出示給麻醉醫師看。",
-      "hideSurvey": true
+      "hideSurvey": true,
+      "afterSubmitDetails": true,
+      "afterSubmitAnswersTitle": "病史與檢查資訊"
     },
     {
       "id": "discussion",
