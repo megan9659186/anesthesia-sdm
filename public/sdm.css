@@ -378,3 +378,12 @@ input:disabled { background: var(--bg); color: var(--muted); }
 
 /* 內建 SVG 圖示（svg:stomach 等），和 emoji 對齊 */
 .svg-ico { display: inline-block; vertical-align: -0.25em; }
+
+/* 確認視窗（confirmEnd） */
+.modal-back { position: fixed; inset: 0; background: rgba(15, 25, 40, .55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+.modal { background: #fff; border-radius: 16px; padding: 24px 20px 20px; max-width: 480px; width: 100%; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.modal-icon { font-size: 2.6rem; line-height: 1; }
+.modal h2 { margin: 10px 0 8px; font-size: 1.2rem; }
+.modal p { margin: 0 0 18px; line-height: 1.6; }
+.modal-btns { display: flex; gap: 10px; }
+.modal-btns .btn { flex: 1; min-height: 56px; }

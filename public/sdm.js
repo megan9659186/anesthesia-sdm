@@ -707,7 +707,7 @@
     $('#stepnav').textContent = `第 ${state.idx + 1} / ${steps.length} 步　${s.nav || ''}`;
     const last = state.idx === steps.length - 1;
     const moreQs = s.type === 'guide' && gpos(s) < visibleQs(s).length - 1;
-    $('#btnNext').textContent = last ? (STAFF ? '儲存討論結果' : SURVEY ? '送出' : '確認送出') : state.idx === 0 && !STAFF && !SURVEY ? '開始' : moreQs ? '下一題' : '下一步';
+    $('#btnNext').textContent = last ? (STAFF ? '儲存討論結果' : SURVEY ? '送出' : '確認送出') : state.idx === 0 && !STAFF && !SURVEY ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
     $('#btnNext').disabled = false;
     footer.hidden = !!(state.receipt || state.saved);
     $('#btnPrev').style.visibility = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'hidden' : 'visible';
@@ -803,9 +803,35 @@
     if (p.type === 'guide') { autoFill(p); setGpos(p, visibleQs(p).length - 1); }
     save(); render();
   }
+  // 頁面可設 confirmEnd：這一頁不再有「下一步」，改成確認視窗；確認後直接送出，之前的回答不能再修改
+  const confirmEndOf = s => (!STAFF && !SURVEY && s.confirmEnd) || null;
+  function showConfirmEnd(ce, onOk) {
+    document.getElementById('confirmEnd')?.remove();
+    const box = document.createElement('div');
+    box.id = 'confirmEnd'; box.className = 'modal-back';
+    box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ceTitle">
+      <div class="modal-icon" aria-hidden="true">${esc(ce.icon || '📝')}</div>
+      <h2 id="ceTitle">${md(ce.title || '確認結束')}</h2>
+      <p>${md(ce.text || '確認後，之前填寫的紀錄將無法再更改。')}</p>
+      <div class="modal-btns"><button type="button" class="btn ghost" data-act="no">${esc(ce.cancel || '返回修改')}</button><button type="button" class="btn primary" data-act="ok">${esc(ce.ok || '確認')}</button></div></div>`;
+    const close = () => { box.remove(); document.removeEventListener('keydown', onKey); $('#btnNext').focus(); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    box.addEventListener('click', e => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (act === 'no' || e.target === box) close();
+      else if (act === 'ok') { box.remove(); document.removeEventListener('keydown', onKey); onOk(); }
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(box);
+    box.querySelector('[data-act="ok"]').focus();
+  }
   function goNext() {
     advTok++;
     const s = steps[state.idx];
+    if (confirmEndOf(s)) {
+      if (!validate(s)) return;
+      return showConfirmEnd(confirmEndOf(s), () => { stopSpeak(); state.idx = steps.length - 1; save(); render(); submit(); });
+    }
     if (s.type === 'guide') {
       if (!validate(s)) return;
       if (gpos(s) < visibleQs(s).length - 1) { setGpos(s, gpos(s) + 1); save(); return render(); }
