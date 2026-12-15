@@ -1170,9 +1170,26 @@ window.fetch = async (url, opt) => {
     $('#btnDeleteNo')?.addEventListener('click', () => { $('#delConfirm').hidden = true; $('#btnDelete').hidden = false; });
     $('#btnDeleteYes')?.addEventListener('click', deleteRecord);
     if (!STAFF && !SURVEY && state.receipt && !steps.find(x => x.type === 'summary')?.hideSurvey) watchDiscussed();
-    window.scrollTo(0, 0);
+    if (s.type === 'guide') centerCard(); else window.scrollTo(0, 0);
   }
 
+  // 一次一題：把題目卡片捲到上方標題列與下方按鈕之間的正中間，答案按鈕不會被擋住
+  function centerCard() {
+    const card = app.querySelector('.card.gq'); if (!card) return window.scrollTo(0, 0);
+    const go = () => {
+      const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+      const foot = document.querySelector('.footer-nav'), bottom = foot && !foot.hidden ? foot.getBoundingClientRect().top : window.innerHeight;
+      const avail = bottom - top, r = card.getBoundingClientRect();
+      // 優先順序：整張卡片置中 → 「題目文字～答案按鈕」置中 → 題目文字貼齊上方（小螢幕再往下滑看答案）
+      const tx = card.querySelector('.gq-text')?.getBoundingClientRect() || r, ch = card.querySelector('.gq-choices, .gs-bar')?.getBoundingClientRect() || r;
+      const span = (t, b2) => window.scrollY + t - top - (avail - (b2 - t)) / 2;
+      const y = r.height + 16 <= avail ? span(r.top, r.bottom)
+        : ch.bottom - tx.top + 16 <= avail ? span(tx.top, ch.bottom)
+        : window.scrollY + tx.top - top - 8;
+      window.scrollTo(0, Math.max(0, y));
+    };
+    go(); requestAnimationFrame(go);  // 圖示、字型載入後再對一次
+  }
   async function deleteRecord() {
     const yes = $('#btnDeleteYes'); yes.disabled = true; yes.textContent = '刪除中…';
     try {
