@@ -12,21 +12,19 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 // 帳號格式："帳號1:密碼1,帳號2:密碼2"
 // ADMIN_ACCOUNTS：後台（統計、報表、個資）— 例如本人與主管
-// STAFF_ACCOUNTS：醫護討論頁 — 麻醉醫師、麻醉護理師；後台帳號也可以進醫護討論頁
 // 舊寫法 ADMIN_USER / ADMIN_PASSWORD 仍可使用
 const parseAccounts = str => String(str || '').split(',').map(s => s.trim()).filter(Boolean)
   .map(s => { const i = s.indexOf(':'); return { user: s.slice(0, i), pass: s.slice(i + 1) }; })
   .filter(a => a.user && a.pass);
 const ADMIN_ACCOUNTS = parseAccounts(process.env.ADMIN_ACCOUNTS
   || `${process.env.ADMIN_USER || 'admin'}:${process.env.ADMIN_PASSWORD || 'changeme'}`);
-const STAFF_ACCOUNTS = parseAccounts(process.env.STAFF_ACCOUNTS);
 // 病人端對外的正式網址（印在 QR Code 上），例如 https://sdm.example.org.tw
 const PUBLIC_URL = String(process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 // QR Code 放置地點：網址加 ?src=代碼，報表會統計病人從哪裡掃碼進來
 const SOURCES = { opd: '門診', ward: '病房', flyer: '衛教單', counter: '檢查室櫃台', '': '不標示地點' };
 const sourceLabel = v => (v in SOURCES && v ? SOURCES[v] : v) || '直接開啟';
 
-// ---------- 院內 IP 限制（醫護討論頁、後台）----------
+// ---------- 院內 IP 限制（後台）----------
 // INTERNAL_IPS="10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"（逗號分隔，可寫單一 IP 或 CIDR）
 // 沒設定時不限制（啟動時會提醒）。放在 nginx 等反向代理後面時，設 TRUST_PROXY=1 才會用 X-Forwarded-For 判斷真實來源
 const INTERNAL_IPS = String(process.env.INTERNAL_IPS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -49,8 +47,8 @@ function ipAllowed(ip) {
     return ((n & mask) >>> 0) === ((b & mask) >>> 0);
   });
 }
-const isInternalPath = p => /^\/(admin|staff)(\/|$)/.test(p) || /^\/api\/(admin|staff)\//.test(p);
-if (!INTERNAL_IPS.length) console.warn('⚠️  未設定 INTERNAL_IPS：醫護討論頁與後台目前不限院內連線，正式上線前請設定');
+const isInternalPath = p => /^\/admin(\/|$)/.test(p) || /^\/api\/admin\//.test(p);
+if (!INTERNAL_IPS.length) console.warn('⚠️  未設定 INTERNAL_IPS：後台目前不限院內連線，正式上線前請設定');
 
 // ---------- 姓名遮罩（後台、匯出用）----------
 // config 欄位加 "mask": "name"：陳曉明 → 陳Ｏ明、王明 → 王Ｏ、歐陽小芬 → 歐ＯＯ芬
@@ -73,7 +71,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const MODULES_DIR = path.join(ROOT, 'modules');
 const DATA_DIR = path.join(ROOT, 'data');
 
-if ([...ADMIN_ACCOUNTS, ...STAFF_ACCOUNTS].some(a => a.pass === 'changeme' || a.pass.length < 8)) {
+if (ADMIN_ACCOUNTS.some(a => a.pass === 'changeme' || a.pass.length < 8)) {
   console.warn('⚠️  有後台帳號使用預設密碼或密碼少於 8 碼，正式上線前請設定環境變數 ADMIN_ACCOUNTS');
 }
 
@@ -182,11 +180,10 @@ function matchUser(req, list) {
   return found;
 }
 const adminUser = req => matchUser(req, ADMIN_ACCOUNTS);
-const staffUser = req => matchUser(req, [...STAFF_ACCOUNTS, ...ADMIN_ACCOUNTS]);
 const isAdmin = req => !!adminUser(req);
 function logAdmin(req, action, detail = '') {
   db.prepare('INSERT INTO admin_log (at, user, action, detail, ip) VALUES (?,?,?,?,?)')
-    .run(new Date().toISOString(), staffUser(req) || '?', action, String(detail).slice(0, 500),
+    .run(new Date().toISOString(), adminUser(req) || '?', action, String(detail).slice(0, 500),
       clientIp(req).slice(0, 100));
 }
 function deny(res) {
@@ -194,9 +191,7 @@ function deny(res) {
   return false;
 }
 const requireAdmin = (req, res) => isAdmin(req) || deny(res);
-const requireStaff = (req, res) => !!staffUser(req) || deny(res);
 const stepIdsOf = (cfg, aud) => new Set((cfg.steps || []).filter(s => s.audience === aud).map(s => s.id));
-const staffStepIds = cfg => stepIdsOf(cfg, 'staff');
 const surveyStepIds = cfg => stepIdsOf(cfg, 'survey');
 
 // ---------- 病人端結果（result 頁）：伺服器重算一次再存，避免前端被竄改 ----------
@@ -346,8 +341,6 @@ function reportMetrics(cfg) {
   const scope = step => step.audience === 'staff' ? rs => rs.filter(r => r.discussed_at) : step.audience === 'survey' ? rs => rs.filter(r => r.survey_at) : rs => rs;
   const push = (step, m) => { const sc = scope(step), f = m.f; M.push({ ...m, f: rs => f(sc(rs)) }); };
   M.push({ label: '填寫份數', f: rs => rs.length });
-  M.push({ label: '完成醫護討論份數', f: rs => rs.filter(r => r.discussed_at).length });
-  M.push({ label: '完成醫護討論比例', s: 'pct', f: rs => ratio(rs.filter(r => r.discussed_at).length, rs.length) });
   if ((cfg.steps || []).some(s => s.audience === 'survey')) {
     M.push({ label: '填寫滿意度份數', f: rs => rs.filter(r => r.survey_at).length });
     M.push({ label: '填寫滿意度比例', s: 'pct', f: rs => ratio(rs.filter(r => r.survey_at).length, rs.length) });
@@ -418,8 +411,8 @@ function buildReport(cfg, dbRows, { from, to, user }) {
   if (months.length > 1) summary.push(line('全部合計', rows));
   // 原始資料（不含個資）
   const cols = csvColumns(cfg, { noSensitive: true });
-  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已醫護討論', '已填滿意度', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
-    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, sourceLabel(r.source), r.discussed_at ? '是' : '否', r.survey_at ? '是' : '否',
+  const raw = [['回條編號', '月份', '填寫時間', '花費秒數', '來源', '已填滿意度', ...cols.map(c => c.label)].map(v => ({ v, s: 'head' })),
+    ...rows.map(r => [r.receipt, r.month, new Date(r.created_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }), r.duration_sec, sourceLabel(r.source), r.survey_at ? '是' : '否',
       ...cols.map(c => { const v = c.get(r.ans); return typeof v === 'number' ? v : (v ?? ''); })])];
   // 掃碼來源：每月各來源份數
   const srcs = [...new Set(rows.map(r => sourceLabel(r.source)))].sort();
@@ -438,12 +431,11 @@ function buildReport(cfg, dbRows, { from, to, user }) {
     [],
     [{ v: '指標定義', s: 'bold' }],
     ['月份', '依填寫送出的日期（台灣時間）'],
-    ['比例', '該月份份數為分母；決定、認知、決策準備度等醫護討論項目，以該月已完成醫護討論的份數為分母'],
+    ['比例', '該月份份數為分母'],
     ['平均填寫時間', '從打開網頁到送出；超過 2 小時視為中途離開，不列入平均'],
     ['高風險', '風險自我評估勾選項數達門檻者'],
     ['決策準備度', '準備度題目全部回答「是」者'],
     ['掃碼來源', '依 QR Code 的放置地點（網址的 src）統計；直接輸入網址或沒有標示地點者列為「直接開啟」'],
-    ['醫護討論', '醫護人員在醫護討論頁儲存過討論結果者；決定、認知、在意的事等討論項目只計入已討論者的回答'],
     ['成效評估', '1–5 分，分數越高越多'],
     ['滿意度', '病人在醫護討論後自行填寫（含網頁使用、小測驗、成效評估）；1–5 分，分數越高越好；焦慮程度則是分數越高越擔心；比例以該月已填滿意度的份數為分母'],
     ['拉條題', '在意的事用左右拉條回答：-2、-1 同意左邊（傳統藥物的理由），0 兩邊差不多，+1、+2 同意右邊（新一代藥物的理由）'],
@@ -465,7 +457,7 @@ const server = http.createServer(async (req, res) => {
     const p = decodeURIComponent(url.pathname);
     const mods = getModules();
 
-    // 醫護討論頁、後台：只允許院內 IP
+    // 後台：只允許院內 IP
     if (isInternalPath(p) && !ipAllowed(clientIp(req))) {
       return send(res, 403, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>僅限院內使用</title>
         <div style="font:18px/1.7 system-ui,sans-serif;max-width:520px;margin:15vh auto;padding:0 16px;text-align:center">
@@ -484,14 +476,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/admin/qr' || p === '/admin/qr/')) {
       if (!requireAdmin(req, res)) return;
       return serveFile(res, PUBLIC_DIR, 'qr.html');
-    }
-    if (req.method === 'GET' && (p === '/staff' || p === '/staff/')) {
-      if (!requireStaff(req, res)) return;
-      return serveFile(res, PUBLIC_DIR, 'staff.html');
-    }
-    if (req.method === 'GET' && /^\/staff\/r\/[\w-]+\/?$/.test(p)) {
-      if (!requireStaff(req, res)) return;
-      return serveFile(res, PUBLIC_DIR, 'sdm.html');
     }
     if (req.method === 'GET' && p.startsWith('/static/')) return serveFile(res, PUBLIC_DIR, p.slice(8));
     // 模組自己的圖片/影片：/modules/<id>/assets/...
@@ -553,50 +537,6 @@ const server = http.createServer(async (req, res) => {
         db.prepare('UPDATE responses SET answers=?, survey_at=? WHERE id=?').run(JSON.stringify(answers), new Date().toISOString(), row.id);
         return send(res, 201, { ok: true });
       }
-    }
-
-    // 醫護討論 API（醫護或後台帳號）
-    if (p.startsWith('/api/staff/')) {
-      if (!requireStaff(req, res)) return;
-      if (req.method === 'GET' && p === '/api/staff/me') return send(res, 200, { user: staffUser(req), admin: isAdmin(req) });
-      if (req.method === 'GET' && p === '/api/staff/list') {
-        const mod = url.searchParams.get('module');
-        const days = Math.min(Number(url.searchParams.get('days')) || 14, 366);
-        const since = new Date(Date.now() - days * 86400000).toISOString();
-        const rows = db.prepare('SELECT id, receipt, module_id, created_at, viewed_at, viewed_by, discussed_at, discussed_by, survey_at, decision, answers FROM responses WHERE module_id=? AND created_at >= ? ORDER BY created_at DESC')
-          .all(mod, since).map(r => ({ ...r, answers: JSON.parse(r.answers) }));
-        // 清單每 15 秒自動更新；只有第一次載入（或手動切換條件）才記錄，避免稽核紀錄被自動更新灌滿
-        if (url.searchParams.get('auto') !== '1') logAdmin(req, '醫護查看清單', `${mod}，近 ${days} 天，${rows.length} 筆`);
-        return send(res, 200, rows);
-      }
-      m = p.match(/^\/api\/staff\/responses\/([\w-]+)$/);
-      if (m) {
-        const row = db.prepare('SELECT * FROM responses WHERE id=?').get(m[1]);
-        if (!row) return send(res, 404, { error: '找不到這筆資料' });
-        if (req.method === 'GET') {
-          logAdmin(req, '醫護開啟病人資料', row.receipt);
-          if (!row.viewed_at) {
-            row.viewed_at = new Date().toISOString(); row.viewed_by = staffUser(req);
-            db.prepare('UPDATE responses SET viewed_at=?, viewed_by=? WHERE id=? AND viewed_at IS NULL').run(row.viewed_at, row.viewed_by, row.id);
-          }
-          const { user_agent, ...rest } = row;
-          return send(res, 200, { ...rest, answers: JSON.parse(row.answers), public_url: PUBLIC_URL });
-        }
-        if (req.method === 'PUT') {
-          const cfg = mods[row.module_id];
-          if (!cfg) return send(res, 400, { error: '模組不存在' });
-          const body = JSON.parse(await readBody(req));
-          const allowed = staffStepIds(cfg), answers = JSON.parse(row.answers);
-          for (const [k, v] of Object.entries(body.answers || {})) if (allowed.has(k) && v && typeof v === 'object') answers[k] = v;
-          const decisionStep = cfg.steps.find(s => s.type === 'decision');
-          const decision = decisionStep ? answers[decisionStep.id]?.choice ?? null : null;
-          db.prepare('UPDATE responses SET answers=?, decision=?, discussed_at=?, discussed_by=? WHERE id=?')
-            .run(JSON.stringify(answers), decision, new Date().toISOString(), staffUser(req), row.id);
-          logAdmin(req, '醫護儲存討論結果', row.receipt);
-          return send(res, 200, { ok: true });
-        }
-      }
-      return send(res, 404, { error: 'not found' });
     }
 
     // 後台 API（需帳密）
@@ -662,7 +602,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`SDM 平台已啟動： http://localhost:${PORT}`);
   console.log(`後台：           http://localhost:${PORT}/admin  （帳號：${ADMIN_ACCOUNTS.map(a => a.user).join('、')}）`);
-  console.log(`醫護討論：       http://localhost:${PORT}/staff  （帳號：${[...STAFF_ACCOUNTS, ...ADMIN_ACCOUNTS].map(a => a.user).join('、')}）`);
   if (INTERNAL_IPS.length) console.log(`院內 IP 限制：   ${INTERNAL_IPS.join('、')}${TRUST_PROXY ? '（使用 X-Forwarded-For）' : ''}`);
   console.log(`已載入模組：     ${Object.keys(getModules()).join(', ') || '（無）'}`);
 });

@@ -1,7 +1,7 @@
-# 產生「試用版」單檔網頁：病人端＋醫護討論頁合在一起，資料存在 claude.ai 預覽頁的共享資料庫（db 能力）。
+# 產生「試用版」單檔網頁：所有主題的病人端，送出的資料存在 claude.ai 預覽頁的共享資料庫（db 能力）。
 # 只供科內試用流程，請勿輸入真實病人資料。正式使用請架在醫院伺服器（server.js）。
 # 用法：python3 tools/build-trial.py remimazolam,sglt2i 輸出檔.html
-#   多個主題用逗號分隔：醫護討論頁上方的下拉選單可切換主題；病人端網址 #p-<主題>（不寫則為第一個主題）
+#   多個主題用逗號分隔：上方按鈕可切換主題；病人端網址 #p-<主題>（不寫則為第一個主題）
 #   寫 all 代表 modules/ 底下所有上線中的主題（enabled 為 true、資料夾名稱不以底線開頭）
 import sys, json, base64, pathlib, mimetypes, re
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -27,12 +27,10 @@ def body_and_style(name):
     body = re.search(r'<body>(.*)</body>', h, re.S).group(1)
     return re.sub(r'<script[^>]*></script>', '', body), style
 
-staff_body, staff_css = body_and_style('staff.html')
 sdm_body, _ = body_and_style('sdm.html')
 font = 'data:font/woff2;base64,' + base64.b64encode((root/'public'/'fonts'/'title-kai.woff2').read_bytes()).decode()
 sdm_css = (root/'public'/'sdm.css').read_text('utf8').replace('/static/fonts/title-kai.woff2', font)
 sdm_js = (root/'public'/'sdm.js').read_text('utf8')
-staff_js = (root/'public'/'staff.js').read_text('utf8')
 mods = [{ 'id': m, 'title': c['title'], 'subtitle': c.get('subtitle'), 'icon': c.get('icon'), 'shortTitle': c.get('shortTitle') or c['title'] } for m, c in cfgs.items()]
 
 shim = r"""
@@ -117,26 +115,11 @@ async function __put(id, doc) {
   }
   const all = __L.load(); all[id] = doc; __L.save(all); __setMode('local');
 }
-async function __all() {
-  const byId = {}, db = await __dbP;
-  if (db && __mode !== 'local') {
-    try { (await db.collection('responses').orderBy('created_at', 'desc').limit(500).get()).docs.forEach(d => { const v = d.data(); byId[v.id] = JSON.parse(JSON.stringify(v)); }); } catch (e) {}
-  }
-  Object.values(__L.load()).forEach(v => { byId[v.id] = v; });
-  return Object.values(byId).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-}
 async function __get(id) {
   const loc = __L.load()[id]; if (loc) return loc;
   const db = await __dbP;
   if (db) { try { const s = await db.doc('responses/' + id).get(); if (s.exists) return JSON.parse(JSON.stringify(s.data())); } catch (e) {} }
   return null;
-}
-// 標記已查看：只更新原本存放的地方；共享資料庫沒有寫入權限時略過，不切換成本機模式
-async function __markViewed(doc) {
-  const all = __L.load();
-  if (all[doc.id]) { all[doc.id] = doc; __L.save(all); return; }
-  const db = await __dbP;
-  if (db) { try { await db.doc('responses/' + doc.id).set(doc); } catch (e) {} }
 }
 __dbP.then(db => {
   if (!db) return __setMode('local');
@@ -149,7 +132,6 @@ const __receipt = () => { const d = new Date(), a = 'ABCDEFGHJKLMNPQRSTUVWXYZ234
 window.fetch = async (url, opt = {}) => {
   url = String(url);
   try {
-    if (url === '/api/staff/me') return __ok({ user: '試用帳號', admin: false });
     if (url === '/api/modules') return __ok(__MODS);
     if (url.startsWith('/api/modules/')) return __ok(__cfgOf(decodeURIComponent(url.slice(13))));
     if (url === '/api/responses' && opt.method === 'POST') {
@@ -162,10 +144,6 @@ window.fetch = async (url, opt = {}) => {
       await __put(id, { id, receipt, module_id: __CFG.id, module_version: __CFG.version || '', created_at: now.toISOString(),
         duration_sec: started ? Math.round((now - started) / 1000) : null, source: body.source || '', viewed_at: null, viewed_by: null, decision: null, discussed_at: null, discussed_by: null, survey_at: null, answers });
       return __ok({ ok: true, receipt, id }, 201);
-    }
-    if (url.startsWith('/api/staff/list')) {  // 只列出下拉選單選到的主題
-      const mod = new URL(url, location.href).searchParams.get('module') || __DEF;
-      return __ok((await __all()).filter(r => (r.module_id || __DEF) === mod));
     }
     const sm = url.match(/^\/api\/survey\/([\w-]+)$/);
     if (sm) {
@@ -180,41 +158,12 @@ window.fetch = async (url, opt = {}) => {
       await __put(sm[1], { ...cur, answers, survey_at: new Date().toISOString() });
       return __ok({ ok: true }, 201);
     }
-    const m = url.match(/^\/api\/staff\/responses\/([\w-]+)$/);
-    if (m && opt.method === 'DELETE') {
-      // 刪除：本機與共享資料庫都刪；共享資料庫沒有權限時回報失敗
-      const all = __L.load(), hadLocal = !!all[m[1]];
-      if (hadLocal) { delete all[m[1]]; __L.save(all); }
-      const db = await __dbP;
-      if (db) {
-        let inDb = false;
-        try { inDb = (await db.doc('responses/' + m[1]).get()).exists; } catch (e) {}
-        if (inDb) { try { await db.doc('responses/' + m[1]).delete(); } catch (e) { return __ok({ error: '沒有刪除共享資料的權限，請洽試用版建立者' }, 403); } }
-        else if (!hadLocal) return __ok({ error: '找不到這筆資料' }, 404);
-      } else if (!hadLocal) return __ok({ error: '找不到這筆資料' }, 404);
-      return __ok({ ok: true });
-    }
-    if (m) {
-      const cur = await __get(m[1]);
-      if (!cur) return __ok({ error: '找不到這筆資料' }, 404);
-      if ((opt.method || 'GET') === 'GET') {
-        // 第一次打開 → 標記「已查看」，病人清單的「新填完」提醒就會消失
-        if (cur.viewed_at === null) { cur.viewed_at = new Date().toISOString(); cur.viewed_by = '試用帳號'; await __markViewed(cur); }
-        return __ok(cur);
-      }
-      const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
-      const __CFG = __cfgOf(cur.module_id), st = __stepIds(__CFG, 'staff');
-      for (const [k, v] of Object.entries(body.answers || {})) if (st.has(k)) answers[k] = v;
-      const dec = __CFG.steps.find(s => s.type === 'decision');
-      await __put(m[1], { ...cur, answers, decision: dec ? answers[dec.id]?.choice ?? null : null, discussed_at: new Date().toISOString(), discussed_by: '試用帳號' });
-      return __ok({ ok: true });
-    }
     return __ok({ error: 'not found' }, 404);
   } catch (e) { return __ok({ error: e.message || String(e) }, 500); }
 };
 
-// 畫面切換：#（空）病人端、#staff 醫護清單、#case-<id> 醫護討論、#survey-<id> 滿意度
-const __h = location.hash, __case = (__h.match(/^#case-([\w-]+)$/) || [])[1], __isStaff = __h === '#staff' || !!__case;
+// 畫面切換：#p-<主題> 病人端、#survey-<id> 滿意度
+const __h = location.hash;
 const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1];
 // 病人端：#p-<主題>，不寫則為第一個主題
 const __pmod = (__h.match(/^#p-([\w-]+)$/) || [])[1];
@@ -222,28 +171,23 @@ window.SDM_MODULE_ID = __CFGS[__pmod] ? __pmod : __DEF;
 if (__survey) window.SDM_SURVEY_ID = __survey;
 window.SDM_SURVEY_URL = id => '#survey-' + id;
 window.SDM_NO_QR = true;
-window.SDM_CAN_DELETE = true;  // 試用版沒有後台，醫護討論頁可刪除誤填資料
 const __style = t => { const el = document.createElement('style'); el.textContent = t; document.head.appendChild(el); };
 __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500;font:15px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}
 .trialbar a[aria-current=page]{background:#001F62}`);
 const __bar = `<div class="trialbar"><b>試用版：請用假資料，勿輸入真實病人資料<br><small id="trialMode" style="font-weight:400">確認資料存放方式中…</small></b>
-  ${__MODS.map(m => `<a href="#p-${m.id}" ${!__isStaff && !__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}<a href="#staff" ${__isStaff ? 'aria-current="page"' : ''}>醫護討論頁</a></div>`;
-if (__case) window.SDM_STAFF_ID = __case;
-__style(__isStaff && !__case ? %s : %s);
-document.body.innerHTML = __bar + (__isStaff && !__case ? %s : %s);
-{ const s = document.createElement('script'); s.textContent = __isStaff && !__case ? %s : %s; document.body.appendChild(s); }
+  ${__MODS.map(m => `<a href="#p-${m.id}" ${!__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}</div>`;
+__style(%s);
+document.body.innerHTML = __bar + %s;
+{ const s = document.createElement('script'); s.textContent = %s; document.body.appendChild(s); }
 document.addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return;
   const href = a.getAttribute('href') || '';
-  const m = href.match(/^\/staff\/r\/([\w-]+)/);
-  if (m) { e.preventDefault(); location.hash = 'case-' + m[1]; }
-  else if (href === '/staff') { e.preventDefault(); location.hash = 'staff'; }
-  else if (href === '/admin') e.preventDefault();
+  if (href === '/admin') e.preventDefault();
 });
 window.addEventListener('hashchange', () => location.reload());
 if (__mode) __setMode(__mode);
-""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfgs, mods, staff_css, sdm_css, staff_body, sdm_body, staff_js, sdm_js])
+""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfgs, mods, sdm_css, sdm_body, sdm_js])
 
 html = '<title>SDM 試用版</title>\n<script>\n' + shim + '\n</script>\n'
 out.write_text(html, 'utf8')

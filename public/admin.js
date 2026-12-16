@@ -63,7 +63,7 @@
     const avgQuiz = quiz && qr.length ? (qr.reduce((a, r) => a + quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length, 0) / qr.length).toFixed(1) + ` / ${quiz.questions.length}` : '—';
     const dec = stepsOf('decision')[0];
     const dr = dec?.audience === 'staff' ? done : rows;
-    const k = [['填寫份數', n], ['已完成醫護討論', `${nd}（${pct(nd, n)}%）`], ['平均填寫時間（分）', avgDur], ['認知平均答對', avgQuiz]];
+    const k = [['填寫份數', n], ['平均填寫時間（分）', avgDur], ['認知平均答對', avgQuiz]];
     if (dec) for (const o of allOptions(dec)) k.push([`共同決定「${strip(o.short || o.name)}」`, dr.length ? `${pct(dr.filter(r => A(r, dec).choice === o.id).length, dr.length)}%` : '—']);
     const chk = stepsOf('checklist')[0];
     if (chk?.threshold) k.push(['高風險比例', `${pct(rows.filter(r => (A(r, chk).checked || []).length >= chk.threshold).length, n)}%`]);
@@ -137,13 +137,12 @@
     const basic = cfg.steps.find(s => s.type === 'form');
     const idCols = (basic?.fields || []).filter(f => f.sensitive || ['age', 'sex'].includes(f.id)).slice(0, 4);
     const dec = stepsOf('decision')[0], quiz = stepsOf('quiz')[0], chk = stepsOf('checklist')[0];
-    const head = ['填寫時間', '回條編號', ...idCols.map(f => f.label), chk && '風險項數', '醫護討論', quiz && '答對', dec && '決定', ''].filter(x => x !== undefined && x !== null && x !== false);
+    const head = ['填寫時間', '回條編號', ...idCols.map(f => f.label), chk && '風險項數', quiz && '答對', dec && '決定', ''].filter(x => x !== undefined && x !== null && x !== false);
     $('#cnt').textContent = `共 ${rows.length} 筆`;
     $('#tbl').innerHTML = `<thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr>
       <td>${esc(fmtTime(r.created_at))}</td><td>${esc(r.receipt)}</td>
       ${idCols.map(f => `<td>${esc(labelOf(f.options, A(r, basic)[f.id]))}</td>`).join('')}
       ${chk ? `<td>${(A(r, chk).checked || []).length}</td>` : ''}
-      <td>${r.discussed_at ? `✅ ${esc(r.discussed_by || '')}` : '<span class="muted">待討論</span>'}</td>
       ${quiz ? `<td>${quiz.questions.filter(q => A(r, quiz)[q.id] === q.answer).length}/${quiz.questions.length}</td>` : ''}
       ${dec ? `<td>${esc(strip(allOptions(dec).find(o => o.id === A(r, dec).choice)?.short || allOptions(dec).find(o => o.id === A(r, dec).choice)?.name || ''))}</td>` : ''}
       <td><button class="link" data-view="${i}">詳細</button>　<button class="link del" data-del="${esc(r.id)}">刪除</button></td></tr>`).join('')}</tbody>`;
@@ -156,7 +155,7 @@
 
   function showDetail(r) {
     const kv = (k, v) => `<div class="kv"><div class="muted">${esc(strip(k))}</div><div>${esc(v ?? '')}</div></div>`;
-    let html = kv('填寫時間', fmtTime(r.created_at)) + kv('醫護討論', r.discussed_at ? `${fmtTime(r.discussed_at)}（${r.discussed_by || ''}）` : '尚未討論') + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
+    let html = kv('填寫時間', fmtTime(r.created_at)) + kv('花費時間', r.duration_sec ? `${Math.round(r.duration_sec / 60)} 分鐘` : '') + kv('來源', r.source) + kv('模組版本', r.module_version);
     for (const s of cfg.steps) {
       const a = A(r, s);
       if (s.type === 'form') for (const f of s.fields) { const v = a[f.id]; if (f.type === 'consent') { html += kv(f.reportLabel || '同意個資蒐集', v === true ? '同意' : '未同意'); continue; } html += kv(f.label, Array.isArray(v) ? v.map(x => labelOf(f.options, x)).join('、') : labelOf(f.options, v)); }

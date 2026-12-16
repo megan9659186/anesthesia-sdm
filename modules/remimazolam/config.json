@@ -412,56 +412,6 @@
       "afterSubmitNext": "請把這個畫面出示給麻醉醫師看。"
     },
     {
-      "id": "discussion",
-      "audience": "staff",
-      "type": "form",
-      "nav": "討論紀錄",
-      "title": "討論紀錄",
-      "intro": "記錄這次討論的重點。<br><br>**病人端篩選規則（依 BYFAVO 仿單適應症）**<br>**適應症**：成人（18 歲以上）30 分鐘以內程序之鎮靜誘導與維持。<br>**排除（改由醫師評估）**：未滿 18 歲、ERCP（時間可能超過 30 分鐘）、肝腎疾病、對 benzodiazepine 或 Dextran 40 過敏、重症肌無力。<br>**可考慮**：身體狀況分數 ≥ 2 —— 心臟病 2 分；65 歲以上、高血壓或中風、BMI ≥ 30（依病人填的身高體重計算，不知道身高體重則不計分）各 1 分。",
-      "fields": [
-        {
-          "id": "role",
-          "label": "職稱",
-          "type": "radio",
-          "required": true,
-          "options": [
-            {
-              "value": "anesthesiologist",
-              "label": "麻醉醫師"
-            },
-            {
-              "value": "nurse",
-              "label": "麻醉護理師"
-            },
-            {
-              "value": "other",
-              "label": "其他"
-            }
-          ]
-        },
-        {
-          "id": "with",
-          "label": "參與討論者（可複選）",
-          "type": "checkbox",
-          "options": [
-            {
-              "value": "patient",
-              "label": "病人本人"
-            },
-            {
-              "value": "family",
-              "label": "家屬"
-            }
-          ]
-        },
-        {
-          "id": "note",
-          "label": "討論重點／備註",
-          "type": "textarea"
-        }
-      ]
-    },
-    {
       "id": "satisfaction",
       "audience": "survey",
       "type": "guide",

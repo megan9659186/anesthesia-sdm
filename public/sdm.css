@@ -309,7 +309,6 @@ details.consent-more > summary { cursor: pointer; color: var(--brand); font-weig
 .res.yes { background: #FFF8EC; }
 .res.no { background: #EEF6FC; }
 .res-icon { font-size: 3.4rem; line-height: 1.2; }
-.res-staff { display: inline-block; background: var(--c, var(--brand)); color: #fff; border-radius: 999px; padding: 0 14px; font-size: .9rem; font-weight: 700; margin-bottom: 6px; }
 .res-title { font-size: 1.4rem; font-weight: 800; line-height: 1.45; color: #0B3D6B; }
 .res-sub { color: var(--muted); font-weight: 700; margin-bottom: 6px; }
 .res-why { margin-top: 10px; font-weight: 700; }
@@ -328,9 +327,6 @@ details.more .more-body { padding: 0 18px 16px; }
 
 /* 送出後：填寫滿意度的大按鈕 */
 .btn.cta { display: block; width: 100%; text-align: center; text-decoration: none; font-size: 1.15rem; line-height: 1.5; padding: 16px 18px; margin: 0 0 14px; }
-.survey-box { text-align: center; }
-.survey-box h2 { font-size: 1.2rem; margin: 0 0 6px; }
-.survey-box .qr svg { width: min(240px, 70vw); height: auto; margin: 6px auto; display: block; }
 .sum-row.hot .v { color: #9A5B00; }
 .sum-row .k small { color: var(--muted); font-weight: 400; margin-left: 4px; }
 
@@ -340,15 +336,6 @@ details.more .more-body { padding: 0 18px 16px; }
 @keyframes waitPulse { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .wait-dot { animation: none; } }
 .gq-fb { text-align: left; margin-top: 14px; font-size: 1.05rem; }
-
-/* 試用版：刪除誤填資料 */
-.del-box { border-color: #F2B8B5; background: #FFF8F7; }
-.del-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-.del-row > span { flex: 1 1 14em; color: var(--muted); font-size: .95rem; }
-.del-warn { color: var(--bad); margin: 0 0 10px; }
-.btn.danger.solid { background: var(--bad); color: #fff; }
-.btn.danger { background: #fff; color: var(--bad); border: 2px solid var(--bad); }
-.btn.danger:hover { background: var(--bad-soft); }
 
 /* 左右拉條（guide 的 slider 題） */
 .gs .gq-text { margin-bottom: 12px; }

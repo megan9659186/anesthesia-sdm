@@ -2,23 +2,19 @@
    支援的頁面類型（step.type）：content / form / checklist / options / compare / quiz / preference / decision / guide / result / summary
    - guide：一次一題的大按鈕問答（點選後自動跳下一題），適合長者
    - result：依 guide 的回答算出建議結果（例如適合哪一種藥物）；有 rules 時改用「規則表」逐條比對，結果寫在 outcomes
-   三種模式：
+   兩種模式：
    - 病人端 /sdm/<主題>：顯示沒有 audience 的頁面，送出後產生回條編號
-   - 醫護討論 /staff/r/<填寫ID>：先顯示病人填寫內容，再帶病人走完 audience 為 "staff" 的頁面，儲存討論結果
    - 滿意度 /survey/<填寫ID>：討論後由病人填寫 audience 為 "survey" 的頁面
    audience 為 "reference" 的頁面不單獨出現，只在 result 頁的「想多了解」裡展開
    新增 SDM 主題時不需修改此檔，只要新增 modules/<新主題>/config.json。 */
 (() => {
   'use strict';
-  const staffId = window.SDM_STAFF_ID || (location.pathname.match(/^\/staff\/r\/([\w-]+)/) || [])[1];
-  const STAFF = !!staffId;
-  const surveyId = STAFF ? null : window.SDM_SURVEY_ID || (location.pathname.match(/^\/survey\/([\w-]+)/) || [])[1];
+  const surveyId = window.SDM_SURVEY_ID || (location.pathname.match(/^\/survey\/([\w-]+)/) || [])[1];
   const SURVEY = !!surveyId;
   const surveyUrl = id => window.SDM_SURVEY_URL ? window.SDM_SURVEY_URL(id) : `/survey/${encodeURIComponent(id)}`;
   let moduleId = window.SDM_MODULE_ID || location.pathname.split('/').filter(Boolean)[1];
   const source = new URLSearchParams(location.search).get('src') || '';
-  const STORE_KEY = STAFF ? `sdm:staff:${staffId}` : SURVEY ? `sdm:survey:${surveyId}` : `sdm:${moduleId}`;
-  let patientRecord = null; // 醫護模式：病人送出的那一筆
+  const STORE_KEY = SURVEY ? `sdm:survey:${surveyId}` : `sdm:${moduleId}`;
   let surveyRec = null;     // 滿意度模式：{ module_id, receipt, done }
   const $ = s => document.querySelector(s);
   const app = $('#app');
@@ -261,55 +257,12 @@
   }
 
   // 醫護模式第一頁：病人填寫內容重點
-  // 表單填寫內容（基本資料）做成摘要卡片：醫護討論頁、病人送出後畫面共用
+  // 表單填寫內容（基本資料）做成摘要卡片：病人送出後畫面使用
   function formInfoHtml(s, a, title, strip = '') {
     const rest = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && !['scale', 'consent', 'textarea'].includes(f.type));
     const val = f => { const v = a[f.id]; if (v === 'unknown') return '不確定'; if (f.type === 'ymd' || f.type === 'calendar') return String(v).split('-').map(Number).join('/'); return Array.isArray(v) ? v.map(x => labelOf(f.options, x) || x).join('、') : (f.options ? labelOf(f.options, v) || v : v); };
     return rest.length ? `<div class="card"><h3 class="group-title">${md(title || s.title)}</h3>${rest.map(f => `<div class="sum-row"><div class="k">${md(strip ? (f.reportLabel || f.label).split(strip).join('') : f.reportLabel || f.label)}</div><div class="v">${esc(val(f))}</div></div>`).join('')}</div>` : '';
   }
-  R.patientInfo = () => {
-    const rec = patientRecord, rows = [];
-    const t = new Date(rec.created_at).toLocaleString('zh-TW', { hour12: false });
-    let html = `<p><a href="/staff">← 回到病人清單</a></p><div class="card"><div class="sum-row"><div class="k">填寫時間</div><div class="v">${esc(t)}</div></div>`
-      + (rec.discussed_at ? `<div class="sum-row"><div class="k">上次討論</div><div class="v">${esc(new Date(rec.discussed_at).toLocaleString('zh-TW', { hour12: false }))}（${esc(rec.discussed_by || '')}）</div></div>` : '') + `</div>`;
-    // 順序：想問醫師的問題 → 風險評估 → 基本資料（醫護最需要先看到的放最上面）
-    const askHtml = [], riskHtml = [], infoHtml = [], surveyHtml = [];
-    for (const s of cfg.steps.filter(x => !x.audience)) {
-      const a = state.answers[s.id] || {};
-      if (s.type === 'result') riskHtml.unshift(resultCard(s, { staff: true }));
-      if (s.type === 'guide') riskHtml.push(guideAnswersHtml(s, a, '病人的回答'));
-      if (s.type === 'checklist') {
-        const { n, high, r } = checklistResult(s);
-        const items = (a.checked || []).map(id => s.items.find(i => i.id === id)?.text).filter(Boolean);
-        riskHtml.push(`<div class="result ${high ? 'high' : 'low'}" style="margin-bottom:14px"><div class="rt">${md(s.nav || s.title)}：勾選 ${n} 項${r ? `（${md(r.title)}）` : ''}</div>${items.length ? `<ul class="list">${items.map(x => `<li>${md(x)}</li>`).join('')}</ul>` : ''}</div>`);
-      }
-      if (s.type === 'form') {
-        const filled = s.fields.filter(f => a[f.id] != null && a[f.id] !== '' && f.type !== 'scale' && f.type !== 'consent');
-        const ask = filled.filter(f => f.type === 'textarea');
-        if (ask.length) askHtml.push(`<div class="callout warn">${ask.map(f => `<div class="ct">病人想問：${md(f.label.replace(/（選填）/, ''))}</div><div>${esc(a[f.id])}</div>`).join('')}</div>`);
-        infoHtml.push(formInfoHtml(s, a));
-      }
-    }
-    const sv = cfg.steps.filter(x => x.audience === 'survey');
-    if (sv.length) {
-      if (rec.survey_at) {
-        surveyHtml.push(`<h2 class="more-title">滿意度回饋（${esc(new Date(rec.survey_at).toLocaleString('zh-TW', { hour12: false }))}）</h2>`);
-        for (const s of sv) {
-          const a = state.answers[s.id] || {};
-          if (s.type === 'guide') surveyHtml.push(guideAnswersHtml(s, a, s.title));
-          if (s.type === 'form') for (const f of s.fields) if (a[f.id]) surveyHtml.push(`<div class="callout info"><div class="ct">${md(f.label.replace(/（可以不填）/, ''))}</div><div>${esc(a[f.id])}</div></div>`);
-        }
-      } else if (rec.discussed_at) surveyHtml.push(surveyBox('這位病人還沒填滿意度', '已經討論過了，請病人掃描 QR Code 補填，或把這台裝置交給病人填寫。'));
-      else surveyHtml.push('<p class="intro">滿意度：儲存討論結果後，病人才能填寫。</p>');
-    }
-    // 試用版：可刪除誤填的資料（正式版請由後台 /admin 刪除，會留下操作紀錄）
-    // 不用瀏覽器的 confirm()：claude.ai 預覽頁會擋掉跳出視窗，改在頁面上確認
-    const del = window.SDM_CAN_DELETE ? `<div class="card del-box"><div class="del-row"><button type="button" class="btn danger" id="btnDelete">🗑 刪除這筆資料</button></div>
-      <div id="delConfirm" hidden><p class="del-warn">確定要刪除這位病人的<b>所有資料</b>（回答、討論紀錄、滿意度）嗎？<b>刪除後無法復原。</b></p>
-      <div class="del-row"><button type="button" class="btn danger solid" id="btnDeleteYes">確定刪除</button><button type="button" class="btn ghost" id="btnDeleteNo">取消</button></div></div><div id="delErr"></div></div>` : '';
-    return html.replace('回到病人清單</a></p>', '回到病人清單</a></p>' + del) + riskHtml.slice(0, 1).join('') + askHtml.join('') + riskHtml.slice(1).join('') + infoHtml.join('') + surveyHtml.join('');
-  };
-
   R.options = () => `<div class="opts">${cfg.options.map(o => `
     <div class="card opt" style="--c:${esc(o.color || '')}">
       <h3>${md(o.name)}</h3><div class="tag">${md(o.tagline || '')}</div>
@@ -378,7 +331,7 @@
   function leanHtml() {
     const t = computeLean(); const total = Object.values(t).reduce((a, b) => a + b, 0);
     if (!total) return '';
-    return `<div class="lean"><strong>${STAFF ? '依照病人的回答與討論，比較傾向：' : '依照您的回答，您在意的事情比較傾向：'}</strong>
+    return `<div class="lean"><strong>依照您的回答，您在意的事情比較傾向：</strong>
       <div class="bar">${cfg.options.map(o => `<i style="width:${t[o.id] / total * 100}%;background:${esc(o.color)}"></i>`).join('')}</div>
       <div style="font-size:1rem">${cfg.options.map(o => `<span style="color:${esc(o.color)};font-weight:700">■</span> ${md(o.short || o.name)}：${t[o.id]} 項`).join('　')}</div>
       <div class="intro" style="margin:6px 0 0;font-size:1rem">這只是整理您的想法，最後的決定由您決定。</div></div>`;
@@ -406,7 +359,7 @@
   const getPath = (o, k) => String(k).split('.').reduce((x, y) => (x == null ? undefined : x[y]), o);
   // auto 也可以是 { "bmi": ["basic.height", "basic.weight"], "gte": 30 }：依身高（公分）、體重（公斤）算 BMI；填「不知道」→ 回答 unknown
   // auto 也可以是 { "daysUntil": "basic.examDate", "gte": 3 }：距離該日期還有幾天（以填寫當天計算；醫護端以病人送出那天計算）
-  const refDay = () => { const d = STAFF && patientRecord?.created_at ? new Date(patientRecord.created_at) : new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const refDay = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
   const autoVal = (answers, au) => {
     if (au.daysUntil) { const v = String(getPath(answers, au.daysUntil) || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined; const [y, m, d] = v.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - refDay()) / 864e5); }
     if (au.bmi) { const [h, w] = au.bmi.map(k => getPath(answers, k)); if (h === 'unknown' || w === 'unknown') return 'unknown'; return typeof h === 'number' && typeof w === 'number' && h > 0 ? w / (h / 100) ** 2 : undefined; }
@@ -556,7 +509,7 @@
     if (c) return c.short || c.label;
     return v === 'no' ? q.shortNo || q.short || q.text : v === 'unknown' ? q.shortUnknown || q.short || q.text : q.short || q.text;
   }
-  function resultCard(rs, { staff = false, after = false, afterNext = '' } = {}) {
+  function resultCard(rs, { after = false, afterNext = '' } = {}) {
     const r = computeResult(rs); if (!r) return '';
     let box = resultBox(rs, r);
     // afterSubmitHide：送出後的結果頁不顯示這些欄位（例如 ["text", "next"]）
@@ -565,17 +518,14 @@
     const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
     const reasons = rs.outcomes ? r.reasons : r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
     const g = cfg.steps.find(x => x.id === rs.from);
-    const staffTag = rs.outcomes ? `：${box.chip || box.title}${box.flag ? '，需要討論' : ''}` : r.suitable ? '：可考慮，需要討論' : r.excluded ? '：有排除條件，請醫師評估' : '';
     return `<div class="card res ${r.suitable ? 'yes' : 'no'}" style="--c:${esc(color)}">
       <div class="res-icon" aria-hidden="true">${ico(box.icon)}</div>
-      ${staff ? `<div class="res-staff">病人端結果${md(staffTag)}</div>` : ''}
       <div class="res-title">${md(box.title)}</div>${box.subtitle ? `<div class="res-sub">${md(box.subtitle)}</div>` : ''}
       ${reasons.length ? `<div class="res-why">${md(rs.reasonsTitle || '因為：')}</div><div class="reasons">${reasons.map(q => `<span>${md(rs.outcomes ? reasonText(g, q) : q.short || q.text)}</span>`).join('')}</div>` : ''}
-      ${staff && box.staffNote ? `<div class="callout info" style="text-align:left">${md(box.staffNote)}</div>` : ''}
-      ${staff || !box.text ? '' : `<p>${md(box.text)}</p>`}
-      ${staff || !box.list ? '' : `<ul class="list res-list">${box.list.map(t => `<li>${md(t)}</li>`).join('')}</ul>`}
+      ${!box.text ? '' : `<p>${md(box.text)}</p>`}
+      ${!box.list ? '' : `<ul class="list res-list">${box.list.map(t => `<li>${md(t)}</li>`).join('')}</ul>`}
       ${r.costConcern && rs.costNote ? `<div class="callout warn" style="text-align:left">${md(rs.costNote)}</div>` : ''}
-      ${staff || !box.next ? '' : `<div class="res-next">${md(box.next)}</div>`}</div>`;
+      ${!box.next ? '' : `<div class="res-next">${md(box.next)}</div>`}</div>`;
   }
   R.result = s => resultCard(s) + ((s.more || []).length ? `<h2 class="more-title">${md(s.moreTitle || '想多了解')}</h2>` + s.more.map(id => {
     const ref = cfg.steps.find(x => x.id === id); if (!ref || !R[ref.type]) return '';
@@ -599,10 +549,6 @@
   }
 
   R.summary = s => {
-    const hasSurvey = cfg.steps.some(x => x.audience === 'survey');
-    if (STAFF && state.saved) return `<div class="card receipt"><div style="font-size:3rem">✅</div><p>討論結果已儲存。</p>${summaryRows()}</div>
-      ${hasSurvey ? (patientRecord.survey_at ? '<div class="callout info">這位病人已經填寫過滿意度。</div>' : surveyBox('請病人填寫滿意度', '病人手機上送出後的畫面，現在會出現「填寫滿意度」按鈕；也可以請病人掃描 QR Code，或把這台裝置交給病人填寫（約 1 分鐘）。填完後，醫護清單會馬上收到。')) : ''}
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><a class="btn ghost" href="/staff" style="text-decoration:none">回到病人清單</a></div>`;
     if (state.receipt) {
       const tips = s.afterSubmitTips;
       // afterSubmitView: "result"：送出後不顯示「已送出」與回條編號，改顯示初步結果頁（給麻醉醫師看）
@@ -619,8 +565,6 @@
     }
     return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
   };
-  const surveyBox = (title, text) => `<div class="card survey-box"><h2>${esc(title)}</h2><p>${esc(text)}</p>
-    <div id="surveyQr" class="qr"></div><a class="btn primary cta" href="${esc(surveyUrl(staffId))}">📝 在這台裝置填寫滿意度</a></div>`;
 
   // 病人端送出後：每 10 秒問一次，醫護儲存討論結果後才出現「填寫滿意度」按鈕
   let surveyPoll = null;
@@ -654,9 +598,9 @@
     for (const s of steps) {
       if (s.type === 'checklist') { const { n, r } = checklistResult(s); rows.push([s.nav || s.title, `勾選 ${n} 項${r ? `（${r.title}）` : ''}`]); }
       if (s.type === 'quiz') { const a = ans(s.id); rows.push([s.nav || s.title, `答對 ${s.questions.filter(q => a[q.id] === q.answer).length} / ${s.questions.length} 題`]); }
-      if (s.type === 'decision') rows.push([STAFF ? '共同決定' : '我的選擇', ans(s.id).choice ? optName(ans(s.id).choice, s) : '（尚未選擇）']);
+      if (s.type === 'decision') rows.push(['我的選擇', ans(s.id).choice ? optName(ans(s.id).choice, s) : '（尚未選擇）']);
       if (s.type === 'result') { const r = computeResult(s); if (r) rows.push(['建議結果', resultBox(s, r).title]); }
-      if (s.type === 'form' && !STAFF) { const f = s.fields.find(x => x.mask === 'name'); if (f && ans(s.id)[f.id]) rows.push([f.label, ans(s.id)[f.id]]); }
+      if (s.type === 'form') { const f = s.fields.find(x => x.mask === 'name'); if (f && ans(s.id)[f.id]) rows.push([f.label, ans(s.id)[f.id]]); }
     }
     return rows.map(([k, v]) => `<div class="sum-row"><div class="k">${md(k)}</div><div class="v">${md(v)}</div></div>`).join('');
   }
@@ -711,9 +655,9 @@
     }
     const s = steps[state.idx];
     const html = R[s.type] ? R[s.type](s) : `<p>未知的頁面類型：${esc(s.type)}</p>`;
-    const hero = state.idx === 0 && !STAFF && !SURVEY ? `<div class="card hero"><div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(cfg.title)}</div>${cfg.estimatedMinutes ? `<div class="hero-min">⏱ 大約 ${cfg.estimatedMinutes} 分鐘</div>` : ''}</div>` : '';
+    const hero = state.idx === 0 && !SURVEY ? `<div class="card hero"><div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(cfg.title)}</div>${cfg.estimatedMinutes ? `<div class="hero-min">⏱ 大約 ${cfg.estimatedMinutes} 分鐘</div>` : ''}</div>` : '';
     // guide 的標題與說明在題目卡片裡；其他頁面照常顯示標題
-    const noHead = s.type === 'guide' || (s.type === 'summary' && (state.receipt || state.saved));  // 送出後不再顯示「按確認送出」的說明
+    const noHead = s.type === 'guide' || (s.type === 'summary' && state.receipt);  // 送出後不再顯示「按確認送出」的說明
     app.innerHTML = hero + (noHead ? '' : `<h1 class="step-title">${md(s.title)}</h1>${s.intro ? `<p class="intro">${md(s.intro)}</p>` : ''}`) + html;
     ({ form: bindForm, checklist: bindChecklist, quiz: bindQuiz, preference: bindPreference, decision: bindDecision, guide: bindGuide })[s.type]?.(s);
     const sub = s.type === 'guide' ? gpos(s) / Math.max(visibleQs(s).length, 1) : 0;
@@ -721,17 +665,13 @@
     $('#stepnav').textContent = `第 ${state.idx + 1} / ${steps.length} 步　${s.nav || ''}`;
     const last = state.idx === steps.length - 1;
     const moreQs = s.type === 'guide' && gpos(s) < visibleQs(s).length - 1;
-    $('#btnNext').textContent = last ? (STAFF ? '儲存討論結果' : SURVEY ? '送出' : '確認送出') : state.idx === 0 && !STAFF && !SURVEY ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
+    $('#btnNext').textContent = last ? (SURVEY ? '送出' : '確認送出') : state.idx === 0 && !SURVEY ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
     $('#btnNext').disabled = false;
-    footer.hidden = !!(state.receipt || state.saved);
+    footer.hidden = !!state.receipt;
     // 沒有「上一步」時（第一頁）整個拿掉，讓「開始」按鈕置中
-    $('#btnPrev').style.display = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt || state.saved ? 'none' : '';
+    $('#btnPrev').style.display = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt ? 'none' : '';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
-    if (STAFF) drawSurveyQr();
-    $('#btnDelete')?.addEventListener('click', () => { $('#delConfirm').hidden = false; $('#btnDelete').hidden = true; });
-    $('#btnDeleteNo')?.addEventListener('click', () => { $('#delConfirm').hidden = true; $('#btnDelete').hidden = false; });
-    $('#btnDeleteYes')?.addEventListener('click', deleteRecord);
-    if (!STAFF && !SURVEY && state.receipt && !steps.find(x => x.type === 'summary')?.hideSurvey) watchDiscussed();
+    if (!SURVEY && state.receipt && !steps.find(x => x.type === 'summary')?.hideSurvey) watchDiscussed();
     if (s.type === 'guide') centerCard(); else window.scrollTo(0, 0);
   }
 
@@ -752,48 +692,8 @@
     };
     go(); requestAnimationFrame(go);  // 圖示、字型載入後再對一次
   }
-  async function deleteRecord() {
-    const yes = $('#btnDeleteYes'); yes.disabled = true; yes.textContent = '刪除中…';
-    try {
-      const r = await fetch(`/api/staff/responses/${staffId}`, { method: 'DELETE' });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || '刪除失敗');
-      clear(); stopSpeak();
-      app.innerHTML = `<div class="card receipt"><div style="font-size:3rem">🗑</div><p class="big">已刪除這筆資料。</p><a class="btn ghost" href="/staff" style="text-decoration:none;display:inline-block">回到病人清單</a></div>`;
-      document.querySelector('.footer-nav').hidden = true;
-    } catch (e) { $('#delErr').innerHTML = `<p class="err">刪除失敗：${esc(e.message)}</p>`; yes.disabled = false; yes.textContent = '確定刪除'; }
-  }
-
-  // 醫護儲存後：產生滿意度 QR Code（試用版、預覽不顯示）
-  function drawSurveyQr() {
-    const box = $('#surveyQr'); if (!box) return;
-    if (window.SDM_NO_QR) { box.innerHTML = '<p class="intro">（試用版不產生 QR Code，請用下面的按鈕在這台裝置填寫，或請病人回到自己手機上送出後的畫面，按「填寫滿意度」。）</p>'; return; }
-    const draw = () => {
-      try {
-        const url = (patientRecord.public_url || location.origin) + surveyUrl(staffId);
-        const q = qrcode(0, 'M'); q.addData(url); q.make();
-        box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 4, scalable: true }) + `<div class="intro" style="word-break:break-all;font-size:.8rem">${esc(url)}</div>`;
-      } catch (e) { box.innerHTML = ''; }
-    };
-    if (window.qrcode) return draw();
-    const sc = document.createElement('script'); sc.src = '/static/vendor/qrcode.js'; sc.onload = draw; document.head.appendChild(sc);
-  }
-
   async function submit() {
-    const btn = $('#btnNext'); btn.disabled = true; btn.textContent = STAFF ? '儲存中…' : '送出中…';
-    if (STAFF) {
-      try {
-        const staffAnswers = Object.fromEntries(cfg.steps.filter(x => x.audience === 'staff').map(x => [x.id, state.answers[x.id] || {}]));
-        const r = await fetch(`/api/staff/responses/${staffId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: staffAnswers }) });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || '儲存失敗');
-        state.saved = true; clear(); render();
-      } catch (e) {
-        $('#submitErr').innerHTML = `<p class="err">儲存失敗：${esc(e.message)}，請再按一次。</p>`;
-        btn.disabled = false; btn.textContent = '儲存討論結果';
-      }
-      return;
-    }
+    const btn = $('#btnNext'); btn.disabled = true; btn.textContent = '送出中…';
     if (SURVEY) {
       try {
         const sv = Object.fromEntries(cfg.steps.filter(x => x.audience === 'survey').map(x => [x.id, state.answers[x.id] || {}]));
@@ -836,7 +736,7 @@
     save(); render();
   }
   // 頁面可設 confirmEnd：這一頁不再有「下一步」，改成確認視窗；確認後直接送出，之前的回答不能再修改
-  const confirmEndOf = s => (!STAFF && !SURVEY && s.confirmEnd) || null;
+  const confirmEndOf = s => (!SURVEY && s.confirmEnd) || null;
   function showConfirmEnd(ce, onOk) {
     document.getElementById('confirmEnd')?.remove();
     const box = document.createElement('div');
@@ -868,7 +768,7 @@
       if (!validate(s)) return;
       if (gpos(s) < visibleQs(s).length - 1) { setGpos(s, gpos(s) + 1); save(); return render(); }
     }
-    if (state.idx === steps.length - 1) { if ((SURVEY || !STAFF) && !validate(s)) return; return submit(); }
+    if (state.idx === steps.length - 1) { if (!validate(s)) return; return submit(); }
     if (!validate(s)) return;
     state.idx++;
     const n = steps[state.idx];
@@ -880,25 +780,17 @@
 
   // ---------- 啟動 ----------
   const getJson = u => fetch(u).then(r => r.ok ? r.json() : Promise.reject(r));
-  const boot = STAFF
-    ? getJson(`/api/staff/responses/${staffId}`).then(rec => { patientRecord = rec; moduleId = rec.module_id; return getJson(`/api/modules/${encodeURIComponent(moduleId)}`); })
-    : SURVEY
-      ? getJson(`/api/survey/${surveyId}`).then(rec => { surveyRec = rec; moduleId = rec.module_id; return getJson(`/api/modules/${encodeURIComponent(moduleId)}`); })
-      : getJson(`/api/modules/${encodeURIComponent(moduleId)}`);
+  const boot = SURVEY
+    ? getJson(`/api/survey/${surveyId}`).then(rec => { surveyRec = rec; moduleId = rec.module_id; return getJson(`/api/modules/${encodeURIComponent(moduleId)}`); })
+    : getJson(`/api/modules/${encodeURIComponent(moduleId)}`);
   boot.then(c => {
     cfg = c;
-    if (STAFF) {
-      state.answers = patientRecord.answers;
-      const done = (c.steps.find(x => x.type === 'summary') || {});
-      steps = [{ id: '_patient', type: 'patientInfo', nav: '病人資料', title: '病人填寫的內容', intro: '請先看過病人端的結果和回答，再帶病人進行下面的討論。' },
-        ...c.steps.filter(x => x.audience === 'staff'),
-        { ...done, id: '_done', title: '確認並儲存討論結果', intro: '請確認共同決定與討論內容，按「儲存討論結果」完成這次醫病共享決策。' }];
-    } else if (SURVEY) {
+    if (SURVEY) {
       steps = c.steps.filter(x => x.audience === 'survey');
       if (surveyRec.done) state.surveyDone = 'already';
       else if (surveyRec.discussed === false) state.surveyDone = 'notyet';
     } else steps = c.steps.filter(x => !x.audience);
-    const modeName = STAFF ? '醫護討論' : SURVEY ? (c.survey?.title || '滿意度調查') : '醫病共享決策';
+    const modeName = SURVEY ? (c.survey?.title || '滿意度調查') : '醫病共享決策';
     document.title = `${c.title}｜${modeName}`;
     // 頁首標題：醫院名稱已在 logo 裡，這裡只放「部門＋醫病共享決策」，字體為楷書（sdm.css 的 SDM Title Kai）
     const orgText = `${c.department || ''} ${modeName}`.trim();
@@ -912,7 +804,7 @@
       document.querySelector('.brandbar').classList.add('dark');
     }
     const saved = load();
-    if (saved && !saved.saved && !saved.surveyDone && saved.idx < steps.length) state = saved;
+    if (saved && !saved.surveyDone && saved.idx < steps.length) state = saved;
     // 滿意度：還沒討論時，每 10 秒確認一次，討論完自動進入題目
     if (SURVEY && state.surveyDone === 'notyet') {
       const t = setInterval(async () => {
@@ -920,5 +812,5 @@
       }, 10000);
     }
     render();
-  }).catch(() => { app.innerHTML = STAFF ? '<p class="err">找不到這筆填寫資料，或沒有權限。請回到 <a href="/staff">病人清單</a>。</p>' : SURVEY ? '<p class="err">找不到這份滿意度調查，請洽醫護人員。</p>' : '<p class="err">找不到這份決策輔助工具，請洽醫護人員。</p>'; document.querySelector('.footer-nav').hidden = true; });
+  }).catch(() => { app.innerHTML = SURVEY ? '<p class="err">找不到這份滿意度調查，請洽醫護人員。</p>' : '<p class="err">找不到這份決策輔助工具，請洽醫護人員。</p>'; document.querySelector('.footer-nav').hidden = true; });
 })();
