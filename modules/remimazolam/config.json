@@ -405,11 +405,11 @@
       },
       "afterSubmitView": "result",
       "afterSubmitTitle": "初步結果",
-      "afterSubmitIntro": "請把這個畫面出示給麻醉醫師看。",
       "hideSurvey": true,
       "afterSubmitDetails": true,
       "afterSubmitAnswersTitle": "病史與檢查資訊",
-      "afterSubmitLabelStrip": "檢查者的"
+      "afterSubmitLabelStrip": "檢查者的",
+      "afterSubmitNext": "請把這個畫面出示給麻醉醫師看。"
     },
     {
       "id": "discussion",

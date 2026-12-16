@@ -556,11 +556,12 @@
     if (c) return c.short || c.label;
     return v === 'no' ? q.shortNo || q.short || q.text : v === 'unknown' ? q.shortUnknown || q.short || q.text : q.short || q.text;
   }
-  function resultCard(rs, { staff = false, after = false } = {}) {
+  function resultCard(rs, { staff = false, after = false, afterNext = '' } = {}) {
     const r = computeResult(rs); if (!r) return '';
     let box = resultBox(rs, r);
     // afterSubmitHide：送出後的結果頁不顯示這些欄位（例如 ["text", "next"]）
     if (after && box.afterSubmitHide) { box = { ...box }; for (const k of box.afterSubmitHide) delete box[k]; }
+    if (after && afterNext) box = { ...box, next: afterNext };  // 送出後：結果卡片下方的提示改成這句（例如「請把這個畫面出示給麻醉醫師看」）
     const color = box.color || cfg.options.find(o => o.id === box.option)?.color || '';
     const reasons = rs.outcomes ? r.reasons : r.suitable ? [...r.risk, ...r.prefer] : r.excluded ? r.exclude : [];
     const g = cfg.steps.find(x => x.id === rs.from);
@@ -607,7 +608,7 @@
       // afterSubmitView: "result"：送出後不顯示「已送出」與回條編號，改顯示初步結果頁（給麻醉醫師看）
       const rs = s.afterSubmitView === 'result' ? steps.find(x => x.type === 'result') : null;
       const top = rs
-        ? `${s.afterSubmitTitle ? `<h1 class="step-title">${md(s.afterSubmitTitle)}</h1>` : ''}${s.afterSubmitIntro ? `<p class="intro">${md(s.afterSubmitIntro)}</p>` : ''}${resultCard(rs, { after: true })}`
+        ? `${s.afterSubmitTitle ? `<h1 class="step-title">${md(s.afterSubmitTitle)}</h1>` : ''}${s.afterSubmitIntro ? `<p class="intro">${md(s.afterSubmitIntro)}</p>` : ''}${resultCard(rs, { after: true, afterNext: s.afterSubmitNext })}`
           // afterSubmitDetails：再列出病人填的基本資料與每一題回答，給醫師看
           + (s.afterSubmitDetails ? steps.filter(x => x.type === 'form').map(x => formInfoHtml(x, ans(x.id), '', s.afterSubmitLabelStrip)).join('') + steps.filter(x => x.type === 'guide').map(x => guideAnswersHtml(x, ans(x.id), s.afterSubmitAnswersTitle || '您的回答')).join('') : '')
         : `<div class="card receipt"><div style="font-size:3rem">✅</div><p class="big">${md(s.afterSubmit || '已送出，謝謝您！')}</p><div>回條編號</div><div class="code">${esc(state.receipt)}</div></div>`;
