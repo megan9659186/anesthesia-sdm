@@ -157,6 +157,14 @@ window.fetch = async (url, opt = {}) => {
       return __ok({ ok: true, receipt, id }, 201);
     }
     const sm = url.match(/^\/api\/survey\/([\w-]+)$/);
+    // 試填示範：#survey-demo-<主題>，不對應任何病人紀錄，送出不存檔
+    const dm = sm && sm[1].match(/^demo-([\w-]+)$/);
+    if (dm && __CFGS[dm[1]]) {
+      if ((opt.method || 'GET') !== 'GET') return __ok({ ok: true }, 201);
+      const c = __CFGS[dm[1]], days = c.survey && c.survey.followUpDays, t = new Date(), now = __iso(t);
+      return __ok({ module_id: dm[1], receipt: '試填示範', done: false, expired: false,
+        followUp: days == null ? null : { date: now, deadline: __iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + days)) } });
+    }
     if (sm) {
       const cur = await __get(sm[1]);
       if (!cur) return __ok({ error: '找不到這份滿意度調查' }, 404);
@@ -192,7 +200,8 @@ __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500
 .trialbar a[aria-current=page]{background:#001F62}
 @media print{.trialbar{display:none!important}}`);
 const __bar = `<div class="trialbar"><b>試用版：請用假資料，勿輸入真實病人資料<br><small id="trialMode" style="font-weight:400">確認資料存放方式中…</small></b>
-  ${__MODS.map(m => `<a href="#p-${m.id}" ${!__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}</div>`;
+  ${__MODS.map(m => `<a href="#p-${m.id}" ${!__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}
+  ${__MODS.filter(m => __CFGS[m.id].survey && __CFGS[m.id].survey.slip).map(m => `<a href="#survey-demo-${m.id}" ${__survey === 'demo-' + m.id && !__slip ? 'aria-current="page"' : ''}>滿意度問卷（試填）${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a><a href="#slip-demo-${m.id}" ${__slip === 'demo-' + m.id ? 'aria-current="page"' : ''}>問卷 QR 單張</a>`).join('')}</div>`;
 __style(%s);
 document.body.innerHTML = __bar + %s;
 { const s = document.createElement('script'); s.textContent = %s; document.body.appendChild(s); }
