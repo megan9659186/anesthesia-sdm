@@ -669,7 +669,9 @@
     }
     const s = steps[state.idx];
     const html = R[s.type] ? R[s.type](s) : `<p>未知的頁面類型：${esc(s.type)}</p>`;
-    const hero = state.idx === 0 && !SURVEY ? `<div class="card hero"><div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(cfg.title)}</div>${cfg.estimatedMinutes ? `<div class="hero-min">⏱ 大約 ${cfg.estimatedMinutes} 分鐘</div>` : ''}</div>` : '';
+    // 第一頁的藍色標題卡：heroLabel 為圖示上方的小標；滿意度問卷要在 survey 設 heroTitle 才顯示（標題、分鐘數用 survey 的設定）
+    const hv = SURVEY ? (cfg.survey?.heroTitle ? { title: cfg.survey.heroTitle, min: cfg.survey.estimatedMinutes } : null) : { title: cfg.title, min: cfg.estimatedMinutes };
+    const hero = state.idx === 0 && hv ? `<div class="card hero">${cfg.heroLabel ? `<div class="hero-label">${md(cfg.heroLabel)}</div>` : ''}<div class="hero-icon">${esc(cfg.icon || '')}</div><div class="hero-title">${md(hv.title)}</div>${hv.min ? `<div class="hero-min">⏱ 大約 ${hv.min} 分鐘</div>` : ''}</div>` : '';
     // guide 的標題與說明在題目卡片裡；其他頁面照常顯示標題
     const noHead = s.type === 'guide' || (s.type === 'summary' && state.receipt);  // 送出後不再顯示「按確認送出」的說明
     app.innerHTML = hero + (noHead ? '' : `<h1 class="step-title">${md(s.title)}</h1>${s.intro ? `<p class="intro">${md(s.intro)}</p>` : ''}`) + html;

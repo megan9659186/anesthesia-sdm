@@ -280,6 +280,7 @@ textarea { min-height: 100px; }
 
 /* 首頁大標 */
 .hero { background: var(--brand); color: #fff; border: none; text-align: center; padding: 22px 18px; }
+.hero .hero-label { font-size: 1.05rem; font-weight: 700; letter-spacing: .04em; opacity: .92; margin-bottom: 4px; }
 .hero .hero-icon { font-size: 2.4rem; line-height: 1.2; }
 .hero .hero-title { font-size: 1.3rem; font-weight: 800; line-height: 1.5; }
 .hero .hero-min { display: inline-block; margin-top: 10px; background: rgba(255,255,255,.18); border-radius: 999px; padding: 2px 14px; font-size: 1rem; }
