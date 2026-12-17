@@ -563,39 +563,6 @@
           ]
         },
         {
-          "id": "proscons",
-          "part": "了解選擇",
-          "reportLabel": "【知識】了解各選擇的好處與風險",
-          "text": "您了解每一種藥物的**好處、風險和副作用**嗎？",
-          "choices": [
-            {
-              "value": 5,
-              "label": "完全了解",
-              "icon": "😀"
-            },
-            {
-              "value": 4,
-              "label": "大致了解",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 2,
-              "label": "不太了解",
-              "icon": "🙁"
-            },
-            {
-              "value": 1,
-              "label": "完全不了解",
-              "icon": "😣"
-            }
-          ]
-        },
-        {
           "id": "plain",
           "part": "溝通與發問",
           "reportLabel": "【溝通】醫師用聽得懂的話說明",
@@ -783,39 +750,6 @@
             }
           ],
           "stack": true
-        },
-        {
-          "id": "confident",
-          "part": "一起做決定",
-          "reportLabel": "【共同參與】對自己的選擇有信心",
-          "text": "討論之後，您對**自己的選擇有信心**嗎？",
-          "choices": [
-            {
-              "value": 5,
-              "label": "非常有信心",
-              "icon": "😀"
-            },
-            {
-              "value": 4,
-              "label": "有信心",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 2,
-              "label": "不太有信心",
-              "icon": "🙁"
-            },
-            {
-              "value": 1,
-              "label": "完全沒有信心",
-              "icon": "😣"
-            }
-          ]
         },
         {
           "id": "overall",
