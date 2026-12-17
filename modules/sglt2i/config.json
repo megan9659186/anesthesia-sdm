@@ -1008,7 +1008,8 @@
       },
       "surveyCta": "已經和醫護人員討論完了，請按這裡填寫滿意度（約 1 分鐘）",
       "surveyWait": "請等待醫護人員和您討論",
-      "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。"
+      "surveyWaitNote": "討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。",
+      "hidePrint": true
     },
     {
       "id": "satisfaction",
