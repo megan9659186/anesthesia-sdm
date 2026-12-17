@@ -1,5 +1,5 @@
 {
-  "version": "0.8.0",
+  "version": "0.9.0",
   "enabled": true,
   "draft": false,
   "hospital": "花蓮慈濟醫院",
@@ -433,7 +433,7 @@
         {
           "id": "easy",
           "part": "檢查前的病史問卷",
-          "reportLabel": "病史問卷填寫容易",
+          "reportLabel": "【病史問卷】填寫容易",
           "text": "檢查前在手機上填的**病史問卷**，**填起來容易嗎**？",
           "choices": [
             {
@@ -466,7 +466,7 @@
         {
           "id": "understand",
           "part": "檢查前的病史問卷",
-          "reportLabel": "病史問卷內容看得懂",
+          "reportLabel": "【病史問卷】問題看得懂",
           "text": "病史問卷裡的問題，**看得懂**嗎？",
           "choices": [
             {
@@ -499,7 +499,7 @@
         {
           "id": "time",
           "part": "檢查前的病史問卷",
-          "reportLabel": "病史問卷填寫時間適當",
+          "reportLabel": "【病史問卷】填寫時間適當",
           "text": "填寫病史問卷的**時間會不會太久**？",
           "choices": [
             {
@@ -530,19 +530,19 @@
           ]
         },
         {
-          "id": "explain",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "醫師清楚說明兩種藥物的好處與壞處",
-          "text": "麻醉醫師有沒有**清楚說明**兩種鎮靜藥物的**好處和壞處**？",
+          "id": "options",
+          "part": "了解選擇",
+          "reportLabel": "【知識】知道有哪些選擇",
+          "text": "討論之後，您知道這次檢查的鎮靜藥物**有哪些選擇**嗎？",
           "choices": [
             {
               "value": 5,
-              "label": "非常清楚",
+              "label": "完全知道",
               "icon": "😀"
             },
             {
               "value": 4,
-              "label": "清楚",
+              "label": "大致知道",
               "icon": "🙂"
             },
             {
@@ -552,21 +552,120 @@
             },
             {
               "value": 2,
-              "label": "不太清楚",
+              "label": "不太知道",
               "icon": "🙁"
             },
             {
               "value": 1,
-              "label": "完全沒說明",
+              "label": "完全不知道",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "proscons",
+          "part": "了解選擇",
+          "reportLabel": "【知識】了解各選擇的好處與風險",
+          "text": "您了解每一種藥物的**好處、風險和副作用**嗎？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "完全了解",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "大致了解",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "不太了解",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "完全不了解",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "plain",
+          "part": "溝通與發問",
+          "reportLabel": "【溝通】醫師用聽得懂的話說明",
+          "text": "麻醉醫師有沒有用**您聽得懂的話**說明？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "完全聽得懂",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "大部分聽得懂",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "有些聽不懂",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "很多聽不懂",
+              "icon": "😣"
+            }
+          ]
+        },
+        {
+          "id": "question",
+          "part": "溝通與發問",
+          "reportLabel": "【溝通】有機會發問且得到回答",
+          "text": "討論時，您有**機會發問**，問題也**得到回答**嗎？",
+          "choices": [
+            {
+              "value": 5,
+              "label": "都有得到回答",
+              "icon": "😀"
+            },
+            {
+              "value": 4,
+              "label": "大部分有",
+              "icon": "🙂"
+            },
+            {
+              "value": 3,
+              "label": "普通",
+              "icon": "😐"
+            },
+            {
+              "value": 2,
+              "label": "很少",
+              "icon": "🙁"
+            },
+            {
+              "value": 1,
+              "label": "沒有機會發問",
               "icon": "😣"
             }
           ]
         },
         {
           "id": "values",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "醫師詢問病人在意的事",
-          "text": "麻醉醫師有沒有**問您在意的事**？（例如費用、清醒快慢、身體狀況）",
+          "part": "尊重您的想法",
+          "reportLabel": "【尊重】醫師詢問病人最在意的事",
+          "text": "麻醉醫師有沒有**問您最在意什麼**？（例如費用、清醒快慢、身體狀況）",
           "choices": [
             {
               "value": 5,
@@ -596,19 +695,19 @@
           ]
         },
         {
-          "id": "question",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "有足夠機會發問",
-          "text": "討論的時候，您有**足夠的機會發問**嗎？",
+          "id": "life",
+          "part": "尊重您的想法",
+          "reportLabel": "【尊重】考慮病人的生活需求",
+          "text": "討論時，有沒有考慮到**您的生活需求**？（例如檢查後要上班、有沒有人陪同回家）",
           "choices": [
             {
               "value": 5,
-              "label": "非常足夠",
+              "label": "有，考慮得很周到",
               "icon": "😀"
             },
             {
               "value": 4,
-              "label": "足夠",
+              "label": "有考慮",
               "icon": "🙂"
             },
             {
@@ -618,30 +717,30 @@
             },
             {
               "value": 2,
-              "label": "不太夠",
+              "label": "考慮得很少",
               "icon": "🙁"
             },
             {
               "value": 1,
-              "label": "完全沒有機會",
+              "label": "完全沒有考慮",
               "icon": "😣"
             }
           ]
         },
         {
-          "id": "together",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "決定是和醫師一起做的",
-          "text": "最後用哪一種藥物，是**您和醫師一起決定**的嗎？",
+          "id": "respect",
+          "part": "尊重您的想法",
+          "reportLabel": "【尊重】醫師尊重病人的想法",
+          "text": "您覺得麻醉醫師**尊重您的想法和選擇**嗎？",
           "choices": [
             {
               "value": 5,
-              "label": "完全是",
+              "label": "非常尊重",
               "icon": "😀"
             },
             {
               "value": 4,
-              "label": "大部分是",
+              "label": "尊重",
               "icon": "🙂"
             },
             {
@@ -651,20 +750,44 @@
             },
             {
               "value": 2,
-              "label": "大部分是醫師決定",
+              "label": "不太尊重",
               "icon": "🙁"
             },
             {
               "value": 1,
-              "label": "完全是醫師決定",
+              "label": "完全不尊重",
               "icon": "😣"
             }
           ]
+        },
+        {
+          "id": "how",
+          "part": "一起做決定",
+          "reportLabel": "【共同參與】最後的決定方式",
+          "text": "最後用哪一種藥物，是**怎麼決定**的？",
+          "choices": [
+            {
+              "value": "together",
+              "label": "醫師和我（家屬）一起討論決定",
+              "icon": "🤝"
+            },
+            {
+              "value": "doctor",
+              "label": "主要由醫師決定",
+              "icon": "🧑‍⚕️"
+            },
+            {
+              "value": "self",
+              "label": "主要由我自己決定",
+              "icon": "🙋"
+            }
+          ],
+          "stack": true
         },
         {
           "id": "confident",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "對自己的選擇有信心",
+          "part": "一起做決定",
+          "reportLabel": "【共同參與】對自己的選擇有信心",
           "text": "討論之後，您對**自己的選擇有信心**嗎？",
           "choices": [
             {
@@ -695,43 +818,10 @@
           ]
         },
         {
-          "id": "enough",
-          "part": "和麻醉醫師的討論",
-          "reportLabel": "討論時間足夠",
-          "text": "和麻醉醫師**討論的時間夠不夠**？",
-          "choices": [
-            {
-              "value": 5,
-              "label": "非常足夠",
-              "icon": "😀"
-            },
-            {
-              "value": 4,
-              "label": "足夠",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 2,
-              "label": "有點不夠",
-              "icon": "🙁"
-            },
-            {
-              "value": 1,
-              "label": "很不夠",
-              "icon": "😣"
-            }
-          ]
-        },
-        {
           "id": "overall",
           "part": "整體",
           "reportLabel": "整體滿意度",
-          "text": "整體來說，您對這次的**說明和討論滿意**嗎？",
+          "text": "整體來說，您對這次的**醫病共享決策**滿意嗎？",
           "choices": [
             {
               "value": 5,
@@ -964,7 +1054,7 @@
     "dateField": "basic.examDate",
     "slip": {
       "title": "滿意度問卷",
-      "intro": "謝謝您接受我們的照顧！請在**檢查隔天**用手機掃描下面的 QR Code，回答幾個關於**病史問卷**和**麻醉醫師說明**的問題，大約 **2 分鐘**。",
+      "intro": "謝謝您接受我們的照顧！請在**檢查隔天**用手機掃描下面的 QR Code，回答幾個關於**病史問卷**和**麻醉醫師說明討論**的問題，大約 **2 分鐘**。",
       "note": "隔天會有醫護人員打電話提醒您填寫。您的回答只供本院改善照顧使用。"
     },
     "heroTitle": "滿意度問卷",

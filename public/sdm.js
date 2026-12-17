@@ -420,7 +420,7 @@
       ${q.icon ? `<div class="gq-icon" aria-hidden="true">${ico(q.icon)}</div>` : ''}
       <div class="gq-text">${md(q.text)}</div>
       ${q.hint ? `<div class="gq-hint">${md(q.hint)}</div>` : ''}
-      <div class="gq-choices${choices.length > 3 ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
+      <div class="gq-choices${choices.length > 3 || q.stack ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
         const on = a[q.id] === c.value;
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
       }).join('')}</div>${noteOf(choices, a[q.id]) ? `<div class="callout warn gq-note" role="alert">${md(noteOf(choices, a[q.id]))}</div>` : ''}</div>`;
