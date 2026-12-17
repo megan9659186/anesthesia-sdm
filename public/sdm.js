@@ -4,13 +4,15 @@
    - result：依 guide 的回答算出建議結果（例如適合哪一種藥物）；有 rules 時改用「規則表」逐條比對，結果寫在 outcomes
    兩種模式：
    - 病人端 /sdm/<主題>：顯示沒有 audience 的頁面，送出後產生回條編號
-   - 滿意度 /survey/<填寫ID>：討論後由病人填寫 audience 為 "survey" 的頁面
+   - 滿意度 /survey/<填寫ID>：病人填寫 audience 為 "survey" 的頁面（例如檢查後隔天問卷）
+   - 問卷 QR Code 單張 /survey/<填寫ID>?slip=1：列印給病人帶回家，掃描後進入上面的滿意度頁
    audience 為 "reference" 的頁面不單獨出現，只在 result 頁的「想多了解」裡展開
    新增 SDM 主題時不需修改此檔，只要新增 modules/<新主題>/config.json。 */
 (() => {
   'use strict';
   const surveyId = window.SDM_SURVEY_ID || (location.pathname.match(/^\/survey\/([\w-]+)/) || [])[1];
   const SURVEY = !!surveyId;
+  const SLIP = SURVEY && (window.SDM_SLIP || new URLSearchParams(location.search).has('slip'));
   const surveyUrl = id => window.SDM_SURVEY_URL ? window.SDM_SURVEY_URL(id) : `/survey/${encodeURIComponent(id)}`;
   let moduleId = window.SDM_MODULE_ID || location.pathname.split('/').filter(Boolean)[1];
   const source = new URLSearchParams(location.search).get('src') || '';
@@ -421,8 +423,10 @@
       <div class="gq-choices${choices.length > 3 ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
         const on = a[q.id] === c.value;
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
-      }).join('')}</div></div>`;
+      }).join('')}</div>${noteOf(choices, a[q.id]) ? `<div class="callout warn gq-note" role="alert">${md(noteOf(choices, a[q.id]))}</div>` : ''}</div>`;
   };
+  // 選項可設 note：選了這個答案就顯示提醒（例如「不舒服一直沒有改善，請回診」），並且不自動跳下一題，讓病人看完再按「下一題」
+  const noteOf = (choices, v) => (choices || []).find(c => c.value === v)?.note || '';
   // ---------- 左右拉條（guide 的 type: "slider"）----------
   // 兩邊各一個理由，值 -2～+2：負數同意左邊、正數同意右邊、0 兩邊差不多。可以點數字，也可以拖動
   const SLIDER_VALS = [-2, -1, 0, 1, 2];
@@ -474,7 +478,9 @@
     const q = visibleQs(s)[gpos(s)], choices = q.choices || s.choices;
     if (q.type === 'slider') return bindSlider(s, q);
     app.querySelectorAll('.gq-btn').forEach(b => b.addEventListener('click', () => {
-      ans(s.id)[q.id] = choices.find(c => String(c.value) === b.dataset.v).value; save();
+      const c = choices.find(c => String(c.value) === b.dataset.v);
+      ans(s.id)[q.id] = c.value; save();
+      if (c.note) return render();
       app.querySelectorAll('.gq-btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
       const tok = ++advTok;
@@ -561,36 +567,57 @@
       return `${top}
         ${surveyArea(s)}
         ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
+        ${slipArea()}
         <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫</button></div>`;
     }
     return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
   };
 
-  // 病人端送出後：每 10 秒問一次，醫護儲存討論結果後才出現「填寫滿意度」按鈕
-  let surveyPoll = null;
-  function watchDiscussed() {
-    if (surveyPoll || !state.responseId || state.surveyState === 'filled') return;
-    const check = async () => {
-      try {
-        const j = await fetch(`/api/survey/${encodeURIComponent(state.responseId)}`).then(r => r.ok ? r.json() : null);
-        if (!j) return;
-        const next = j.done ? 'filled' : j.discussed ? 'open' : 'wait';
-        if (next !== state.surveyState) {
-          state.surveyState = next; save();
-          if (steps[state.idx].type === 'summary' && state.receipt) render();
-          if (next === 'open') try { navigator.vibrate?.(300); } catch (e) {}
-        }
-        if (next === 'filled') { clearInterval(surveyPoll); surveyPoll = null; }
-      } catch (e) {}
-    };
-    check(); surveyPoll = setInterval(check, 10000);
-  }
+  // 病人端送出後：「填寫滿意度」按鈕（summary 設 hideSurvey 則不顯示）
   function surveyArea(s) {
-    if (s.hideSurvey || !cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';  // hideSurvey：送出後不顯示等待討論／滿意度
-    if (state.surveyState === 'filled') return '<div class="callout info no-print">滿意度已經填寫完成，謝謝您！</div>';
-    if (state.surveyState === 'open') return `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>`;
-    return `<div class="card wait-box no-print"><div class="wait-dot" aria-hidden="true"></div><div><b>${md(s.surveyWait || '請等待醫護人員和您討論')}</b>
-      <div class="intro" style="margin:4px 0 0">${md(s.surveyWaitNote || '討論完後，這裡會自動出現「填寫滿意度」按鈕。請不要關掉這個畫面。')}</div></div></div>`;
+    if (s.hideSurvey || !cfg.steps.some(x => x.audience === 'survey') || !state.responseId) return '';
+    return `<a class="btn primary cta no-print" href="${esc(surveyUrl(state.responseId))}">📝 ${md(s.surveyCta || '填寫滿意度')}</a>`;
+  }
+
+  // ---------- 問卷 QR Code 單張（config 的 survey.slip）----------
+  // 一人一張：QR Code 連到這位病人的 /survey/<填寫ID>，填完的問卷會對應回他的 SDM 紀錄
+  // 列印給病人帶回家；檢查日起 survey.followUpDays 天內要填完，否則算 lost to follow-up
+  const surveyLink = (id, rec) => window.SDM_SURVEY_LINK ? window.SDM_SURVEY_LINK(id) : `${(rec?.publicUrl || location.origin).replace(/\/+$/, '')}/survey/${encodeURIComponent(id)}`;
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(), m = 4, size = n + m * 2;
+    let d = ''; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="問卷 QR Code"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  const mdDate = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${Number(m[2])} 月 ${Number(m[3])} 日` : ''; };
+  function slipHtml(id, rec) {
+    const sl = cfg.survey?.slip || {}, url = surveyLink(id, rec), fu = rec?.followUp;
+    return `<div class="card slip">
+      <div class="slip-org">${esc([cfg.hospital, cfg.department].filter(Boolean).join(' '))}</div>
+      <div class="slip-title">${md(sl.title || cfg.survey?.title || '滿意度問卷')}</div>
+      <p class="slip-intro">${md(sl.intro || '請用手機掃描下面的 QR Code 填寫問卷。')}</p>
+      <div class="slip-qr">${qrSvg(url)}</div>
+      ${fu ? `<div class="slip-due">請在 <b>${esc(mdDate(fu.deadline))}</b> 以前填寫</div>` : ''}
+      ${sl.note ? `<p class="slip-note">${md(sl.note)}</p>` : ''}
+      <div class="slip-meta">回條編號 ${esc(rec?.receipt || state.receipt || '')}${fu ? `　檢查日 ${esc(mdDate(fu.date))}` : ''}</div>
+      <div class="slip-url">${esc(url)}</div></div>`;
+  }
+  // 只印 QR Code 單張（不印結果頁）
+  function printSlip() {
+    document.body.classList.add('print-slip');
+    const done = () => { document.body.classList.remove('print-slip'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1000);
+  }
+  // 送出後的結果頁：附上問卷 QR Code，可直接列印給病人
+  function slipArea() {
+    if (!cfg.survey?.slip || !state.responseId) return '';
+    if (!state.slipRec) {
+      fetch(`/api/survey/${encodeURIComponent(state.responseId)}`).then(r => r.ok ? r.json() : null).then(j => { if (j && !state.slipRec) { state.slipRec = j; save(); if (state.receipt) render(); } }).catch(() => {});
+      return '';
+    }
+    return `<h2 class="more-title no-print">${md(cfg.survey.slip.areaTitle || '檢查後滿意度問卷')}</h2>${slipHtml(state.responseId, state.slipRec)}
+      <div class="no-print" style="text-align:center;margin:-4px 0 14px"><button class="btn primary" id="btnSlip" type="button">🖨 列印問卷 QR Code</button></div>`;
   }
 
   function summaryRows() {
@@ -605,8 +632,8 @@
     return rows.map(([k, v]) => `<div class="sum-row"><div class="k">${md(k)}</div><div class="v">${md(v)}</div></div>`).join('');
   }
 
-  R.surveyThanks = () => `<div class="card receipt"><div style="font-size:3.4rem">${state.surveyDone === 'notyet' ? '⏳' : '🙏'}</div>
-    <p class="big">${state.surveyDone === 'notyet' ? '請先和醫護人員討論，討論完再填寫滿意度。' : state.surveyDone === 'already' ? '這份滿意度已經填寫過了，謝謝您！' : md(cfg.survey?.thanks || '謝謝您的回饋！')}</p>
+  R.surveyThanks = () => `<div class="card receipt"><div style="font-size:3.4rem">${state.surveyDone === 'expired' ? '⏰' : '🙏'}</div>
+    <p class="big">${state.surveyDone === 'expired' ? `這份問卷的填寫期限${surveyRec?.followUp ? `（${esc(mdDate(surveyRec.followUp.deadline))}）` : ''}已經過了，謝謝您！` : state.surveyDone === 'already' ? '這份問卷已經填寫過了，謝謝您！' : md(cfg.survey?.thanks || '謝謝您的回饋！')}</p>
     ${surveyRec?.receipt ? `<div>回條編號</div><div class="code">${esc(surveyRec.receipt)}</div>` : ''}</div>`;
 
   // ---------- 驗證 ----------
@@ -649,6 +676,10 @@
     stopSpeak();
     advTok++;
     const footer = document.querySelector('.footer-nav');
+    if (SLIP) {
+      app.innerHTML = slipHtml(surveyId, surveyRec) + '<div class="no-print" style="text-align:center"><button class="btn primary" type="button" onclick="print()">🖨 列印</button></div>';
+      footer.hidden = true; $('#progress').style.width = '100%'; $('#stepnav').textContent = '問卷 QR Code'; return;
+    }
     if (SURVEY && state.surveyDone) {
       app.innerHTML = R.surveyThanks(); footer.hidden = true;
       $('#progress').style.width = '100%'; $('#stepnav').textContent = '完成'; window.scrollTo(0, 0); return;
@@ -665,13 +696,13 @@
     $('#stepnav').textContent = `第 ${state.idx + 1} / ${steps.length} 步　${s.nav || ''}`;
     const last = state.idx === steps.length - 1;
     const moreQs = s.type === 'guide' && gpos(s) < visibleQs(s).length - 1;
-    $('#btnNext').textContent = last ? (SURVEY ? '送出' : '確認送出') : state.idx === 0 && !SURVEY ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
+    $('#btnNext').textContent = last ? (SURVEY ? '送出' : '確認送出') : state.idx === 0 && s.type === 'content' ? '開始' : moreQs ? '下一題' : confirmEndOf(s) ? (confirmEndOf(s).button || '確認完成') : '下一步';
     $('#btnNext').disabled = false;
     footer.hidden = !!state.receipt;
     // 沒有「上一步」時（第一頁）整個拿掉，讓「開始」按鈕置中
     $('#btnPrev').style.display = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt ? 'none' : '';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
-    if (!SURVEY && state.receipt && !steps.find(x => x.type === 'summary')?.hideSurvey) watchDiscussed();
+    $('#btnSlip')?.addEventListener('click', printSlip);
     if (s.type === 'guide') centerCard(); else window.scrollTo(0, 0);
   }
 
@@ -699,7 +730,8 @@
         const sv = Object.fromEntries(cfg.steps.filter(x => x.audience === 'survey').map(x => [x.id, state.answers[x.id] || {}]));
         const r = await fetch(`/api/survey/${surveyId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: sv }) });
         const j = await r.json();
-        if (r.status === 409) state.surveyDone = j.notDiscussed ? 'notyet' : 'already';
+        if (r.status === 409) state.surveyDone = 'already';
+        else if (r.status === 410) state.surveyDone = 'expired';
         else if (!r.ok) throw new Error(j.error || '送出失敗');
         else state.surveyDone = true;
         clear(); render();
@@ -788,9 +820,10 @@
     if (SURVEY) {
       steps = c.steps.filter(x => x.audience === 'survey');
       if (surveyRec.done) state.surveyDone = 'already';
-      else if (surveyRec.discussed === false) state.surveyDone = 'notyet';
+      else if (surveyRec.expired) state.surveyDone = 'expired';
     } else steps = c.steps.filter(x => !x.audience);
     const modeName = SURVEY ? (c.survey?.title || '滿意度調查') : '醫病共享決策';
+    if (SLIP) document.body.classList.add('slip-mode');
     document.title = `${c.title}｜${modeName}`;
     // 頁首標題：醫院名稱已在 logo 裡，這裡只放「部門＋醫病共享決策」，字體為楷書（sdm.css 的 SDM Title Kai）
     const orgText = `${c.department || ''} ${modeName}`.trim();
@@ -804,13 +837,8 @@
       document.querySelector('.brandbar').classList.add('dark');
     }
     const saved = load();
-    if (saved && !saved.surveyDone && saved.idx < steps.length) state = saved;
-    // 滿意度：還沒討論時，每 10 秒確認一次，討論完自動進入題目
-    if (SURVEY && state.surveyDone === 'notyet') {
-      const t = setInterval(async () => {
-        try { const j = await fetch(`/api/survey/${surveyId}`).then(r => r.json()); if (j.discussed) { clearInterval(t); state.surveyDone = j.done ? 'already' : false; render(); } } catch (e) {}
-      }, 10000);
-    }
+    if (saved && !saved.surveyDone && saved.idx < steps.length && !state.surveyDone) state = saved;
     render();
+    if (SLIP && !window.SDM_NO_AUTOPRINT) setTimeout(() => window.print(), 400);
   }).catch(() => { app.innerHTML = SURVEY ? '<p class="err">找不到這份滿意度調查，請洽醫護人員。</p>' : '<p class="err">找不到這份決策輔助工具，請洽醫護人員。</p>'; document.querySelector('.footer-nav').hidden = true; });
 })();

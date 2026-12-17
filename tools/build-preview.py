@@ -12,22 +12,21 @@ css = (root/'public'/'sdm.css').read_text('utf8')
 font_b64 = base64.b64encode((root/'public'/'fonts'/'title-kai.woff2').read_bytes()).decode()
 css = css.replace('/static/fonts/title-kai.woff2', 'data:font/woff2;base64,' + font_b64)
 
-js = (root/'public'/'sdm.js').read_text('utf8')
+js = (root/'public'/'vendor'/'qrcode.js').read_text('utf8') + '\n' + (root/'public'/'sdm.js').read_text('utf8')
 shim = """
 window.SDM_MODULE_ID = %s;
 const __CFG = %s;
-// 滿意度：#survey-preview 進入滿意度頁（預覽不存檔）
+// 滿意度：#survey-preview 進入滿意度頁、#slip-preview 問卷 QR Code 單張（預覽不存檔）
 window.SDM_SURVEY_URL = id => '#survey-' + id;
-{ const m = location.hash.match(/^#survey-([\\w-]+)$/); if (m) window.SDM_SURVEY_ID = m[1]; }
+{ const m = location.hash.match(/^#(survey|slip)-([\\w-]+)$/); if (m) { window.SDM_SURVEY_ID = m[2]; if (m[1] === 'slip') window.SDM_SLIP = true; } }
 window.addEventListener('hashchange', () => location.reload());
-// 預覽：送出 15 秒後假裝「醫護已討論完」，示範滿意度按鈕自動出現
-const __sent = () => { try { return Number(sessionStorage.getItem('sdm:preview:sent')) || 0; } catch (e) { return 0; } };
+const __d = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 window.fetch = async (url, opt) => {
   const ok = (b, s=200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
   url = String(url);
   if (url.startsWith('/api/modules/')) return ok(__CFG);
-  if (url === '/api/responses') { try { sessionStorage.setItem('sdm:preview:sent', Date.now()); } catch (e) {} console.log('預覽模式，送出資料：', JSON.parse(opt.body)); return ok({ ok: true, receipt: '預覽-0000', id: 'preview' }, 201); }
-  if (url.startsWith('/api/survey/')) return (opt && opt.method === 'POST') ? ok({ ok: true }, 201) : ok({ module_id: __CFG.id, receipt: '預覽-0000', done: false, discussed: !__sent() || Date.now() - __sent() > 15000 });
+  if (url === '/api/responses') { console.log('預覽模式，送出資料：', JSON.parse(opt.body)); return ok({ ok: true, receipt: '預覽-0000', id: 'preview' }, 201); }
+  if (url.startsWith('/api/survey/')) return (opt && opt.method === 'POST') ? ok({ ok: true }, 201) : ok({ module_id: __CFG.id, receipt: '預覽-0000', done: false, followUp: __CFG.survey && __CFG.survey.followUpDays != null ? { date: __d(0), deadline: __d(__CFG.survey.followUpDays) } : null, expired: false });
   return ok({ error: 'preview' }, 404);
 };
 """ % (json.dumps(mid), json.dumps(cfg, ensure_ascii=False))

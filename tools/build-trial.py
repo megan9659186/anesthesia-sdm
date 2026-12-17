@@ -12,6 +12,8 @@ if arg == 'all':
 else:
     mids = arg.split(',')
 out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else root / f'trial-{"-".join(mids)}.html'
+# 試用版發布的網址：問卷 QR Code 連到這裡的 #survey-<填寫ID>（病人用手機掃描）
+TRIAL_URL = 'https://claude.ai/artifact/F1jLEm28mhYfw4aBsTexqr'
 
 def load_cfg(mid):
     cfg = json.loads((root/'modules'/mid/'config.json').read_text('utf8')); cfg['id'] = mid
@@ -30,7 +32,7 @@ def body_and_style(name):
 sdm_body, _ = body_and_style('sdm.html')
 font = 'data:font/woff2;base64,' + base64.b64encode((root/'public'/'fonts'/'title-kai.woff2').read_bytes()).decode()
 sdm_css = (root/'public'/'sdm.css').read_text('utf8').replace('/static/fonts/title-kai.woff2', font)
-sdm_js = (root/'public'/'sdm.js').read_text('utf8')
+sdm_js = (root/'public'/'vendor'/'qrcode.js').read_text('utf8') + '\n' + (root/'public'/'sdm.js').read_text('utf8')
 mods = [{ 'id': m, 'title': c['title'], 'subtitle': c.get('subtitle'), 'icon': c.get('icon'), 'shortTitle': c.get('shortTitle') or c['title'] } for m, c in cfgs.items()]
 
 shim = r"""
@@ -126,6 +128,15 @@ __dbP.then(db => {
   const el = document.getElementById('trialMode');
   if (el && !__mode) el.textContent = '已登入：有權限時資料存在共享資料庫，沒有權限時只存在這台裝置';
 });
+// 隔天問卷期限（與 server.js 的 followUp 相同）：檢查日加 survey.followUpDays 天內沒填 → lost to follow-up
+const __iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function __followUp(c, cur) {
+  const days = c.survey && c.survey.followUpDays; if (days == null) return null;
+  const v = String(String(c.survey.dateField || '').split('.').reduce((o, k) => (o == null ? undefined : o[k]), cur.answers) || '');
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : __iso(new Date(cur.created_at));
+  const [y, m, d] = date.split('-').map(Number), deadline = __iso(new Date(y, m - 1, d + days));
+  return { date, deadline, status: cur.survey_at ? 'done' : __iso(new Date()) > deadline ? 'lost' : 'pending' };
+}
 const __ok = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 const __receipt = () => { const d = new Date(), a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)];
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${s}`; };
@@ -149,9 +160,10 @@ window.fetch = async (url, opt = {}) => {
     if (sm) {
       const cur = await __get(sm[1]);
       if (!cur) return __ok({ error: '找不到這份滿意度調查' }, 404);
-      if ((opt.method || 'GET') === 'GET') return __ok({ module_id: cur.module_id, receipt: cur.receipt, discussed: !!cur.discussed_at, done: !!cur.survey_at });
+      const fu = __followUp(__cfgOf(cur.module_id), cur);
+      if ((opt.method || 'GET') === 'GET') return __ok({ module_id: cur.module_id, receipt: cur.receipt, done: !!cur.survey_at, followUp: fu ? { date: fu.date, deadline: fu.deadline } : null, expired: !!fu && fu.status === 'lost' });
       if (cur.survey_at) return __ok({ error: '已經填寫過了' }, 409);
-      if (!cur.discussed_at) return __ok({ error: '請先和醫護人員討論後再填寫', notDiscussed: true }, 409);
+      if (fu && fu.status === 'lost') return __ok({ error: '已超過填寫期限', expired: true }, 410);
       const body = JSON.parse(opt.body), answers = JSON.parse(JSON.stringify(cur.answers || {}));
       const sv = __stepIds(__cfgOf(cur.module_id), 'survey');
       for (const [k, v] of Object.entries(body.answers || {})) if (sv.has(k)) answers[k] = v;
@@ -162,9 +174,12 @@ window.fetch = async (url, opt = {}) => {
   } catch (e) { return __ok({ error: e.message || String(e) }, 500); }
 };
 
-// 畫面切換：#p-<主題> 病人端、#survey-<id> 滿意度
+// 畫面切換：#p-<主題> 病人端、#survey-<id> 滿意度、#slip-<id> 問卷 QR Code 單張
 const __h = location.hash;
-const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1];
+const __slip = (__h.match(/^#slip-([\w-]+)$/) || [])[1];
+const __survey = (__h.match(/^#survey-([\w-]+)$/) || [])[1] || __slip;
+if (__slip) window.SDM_SLIP = true;
+window.SDM_SURVEY_LINK = id => %s + '#survey-' + id;
 // 病人端：#p-<主題>，不寫則為第一個主題
 const __pmod = (__h.match(/^#p-([\w-]+)$/) || [])[1];
 window.SDM_MODULE_ID = __CFGS[__pmod] ? __pmod : __DEF;
@@ -174,7 +189,8 @@ window.SDM_NO_QR = true;
 const __style = t => { const el = document.createElement('style'); el.textContent = t; document.head.appendChild(el); };
 __style(`.trialbar{position:relative;z-index:30;background:#FFF3D6;color:#6B4500;font:15px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .trialbar b{margin-right:auto}.trialbar a{color:#fff;background:#1565A8;border-radius:8px;padding:6px 12px;text-decoration:none;font-weight:700;white-space:nowrap}
-.trialbar a[aria-current=page]{background:#001F62}`);
+.trialbar a[aria-current=page]{background:#001F62}
+@media print{.trialbar{display:none!important}}`);
 const __bar = `<div class="trialbar"><b>試用版：請用假資料，勿輸入真實病人資料<br><small id="trialMode" style="font-weight:400">確認資料存放方式中…</small></b>
   ${__MODS.map(m => `<a href="#p-${m.id}" ${!__survey && window.SDM_MODULE_ID === m.id ? 'aria-current="page"' : ''}>病人端${__MODS.length > 1 ? '：' + m.shortTitle : ''}</a>`).join('')}</div>`;
 __style(%s);
@@ -187,7 +203,7 @@ document.addEventListener('click', e => {
 });
 window.addEventListener('hashchange', () => location.reload());
 if (__mode) __setMode(__mode);
-""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfgs, mods, sdm_css, sdm_body, sdm_js])
+""" % tuple(json.dumps(x, ensure_ascii=False) for x in [cfgs, mods, TRIAL_URL, sdm_css, sdm_body, sdm_js])
 
 html = '<title>SDM 試用版</title>\n<script>\n' + shim + '\n</script>\n'
 out.write_text(html, 'utf8')

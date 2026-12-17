@@ -218,10 +218,27 @@ textarea { min-height: 100px; }
 .err { color: var(--bad); font-weight: 700; margin: 8px 0 0; }
 .field.invalid input, .field.invalid .choices, .field.invalid .scale { outline: 2px solid var(--bad); outline-offset: 3px; border-radius: 12px; }
 
+/* 問卷 QR Code 單張 */
+.slip { text-align: center; padding: 20px 16px; border: 2px dashed var(--line); }
+.slip-org { color: var(--muted); font-size: .95rem; }
+.slip-title { font-size: 1.5rem; font-weight: 800; margin: 4px 0 8px; color: var(--brand); }
+.slip-intro { margin: 0 0 10px; }
+.slip-qr svg { width: min(220px, 60vw); height: auto; display: block; margin: 0 auto; }
+.slip-due { font-size: 1.15rem; margin: 10px 0 4px; }
+.slip-due b { color: var(--bad); }
+.slip-note { font-size: .95rem; color: var(--muted); margin: 6px 0; }
+.slip-meta { font-size: .9rem; margin-top: 8px; }
+.slip-url { font-size: .72rem; color: var(--muted); word-break: break-all; margin-top: 4px; }
+.gq-note { margin: 14px 0 0; text-align: left; }
+
 @media print {
-  .topbar, .footer-nav, .no-print { display: none !important; }
+  .topbar, .footer-nav, .no-print, .draft-banner { display: none !important; }
   main { padding: 0; }
   body { background: #fff; }
+  /* 只印 QR Code 單張：結果頁按「列印問卷 QR Code」時 */
+  body.print-slip main > *:not(.slip) { display: none !important; }
+  body.print-slip .slip, body.slip-mode .slip { border: none; box-shadow: none; }
+  .slip-qr svg { width: 60mm; }
 }
 
 /* 月／日 下拉選單 */
