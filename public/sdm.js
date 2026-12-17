@@ -567,8 +567,7 @@
       return `${top}
         ${surveyArea(s)}
         ${tips ? `<div class="callout warn"><div class="ct">${md(tips.title || '提醒')}</div><ul class="list">${tips.items.map(t => `<li>${md(t)}</li>`).join('')}</ul></div>` : ''}
-        ${slipArea()}
-        <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px"><button class="btn ghost" onclick="print()">🖨 列印</button><button class="btn ghost" id="btnRestart">重新填寫</button></div>`;
+        <div class="no-print" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">${s.hidePrint ? '' : '<button class="btn ghost" onclick="print()">🖨 列印</button>'}<button class="btn ghost" id="btnRestart">重新填寫</button></div>`;
     }
     return `<div class="card">${summaryRows()}</div><div id="submitErr"></div>`;
   };
@@ -581,7 +580,7 @@
 
   // ---------- 問卷 QR Code 單張（config 的 survey.slip）----------
   // 一人一張：QR Code 連到這位病人的 /survey/<填寫ID>，填完的問卷會對應回他的 SDM 紀錄
-  // 列印給病人帶回家；檢查日起 survey.followUpDays 天內要填完，否則算 lost to follow-up
+  // 由醫護人員從後台「問卷 QR」列印給病人帶回家；檢查日起 survey.followUpDays 天內要填完，否則算 lost to follow-up
   const surveyLink = (id, rec) => window.SDM_SURVEY_LINK ? window.SDM_SURVEY_LINK(id) : `${(rec?.publicUrl || location.origin).replace(/\/+$/, '')}/survey/${encodeURIComponent(id)}`;
   function qrSvg(text) {
     if (typeof qrcode !== 'function') return '';
@@ -602,22 +601,6 @@
       ${sl.note ? `<p class="slip-note">${md(sl.note)}</p>` : ''}
       <div class="slip-meta">回條編號 ${esc(rec?.receipt || state.receipt || '')}${fu ? `　檢查日 ${esc(mdDate(fu.date))}` : ''}</div>
       <div class="slip-url">${esc(url)}</div></div>`;
-  }
-  // 只印 QR Code 單張（不印結果頁）
-  function printSlip() {
-    document.body.classList.add('print-slip');
-    const done = () => { document.body.classList.remove('print-slip'); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1000);
-  }
-  // 送出後的結果頁：附上問卷 QR Code，可直接列印給病人
-  function slipArea() {
-    if (!cfg.survey?.slip || !state.responseId) return '';
-    if (!state.slipRec) {
-      fetch(`/api/survey/${encodeURIComponent(state.responseId)}`).then(r => r.ok ? r.json() : null).then(j => { if (j && !state.slipRec) { state.slipRec = j; save(); if (state.receipt) render(); } }).catch(() => {});
-      return '';
-    }
-    return `<h2 class="more-title no-print">${md(cfg.survey.slip.areaTitle || '檢查後滿意度問卷')}</h2>${slipHtml(state.responseId, state.slipRec)}
-      <div class="no-print" style="text-align:center;margin:-4px 0 14px"><button class="btn primary" id="btnSlip" type="button">🖨 列印問卷 QR Code</button></div>`;
   }
 
   function summaryRows() {
@@ -702,7 +685,6 @@
     // 沒有「上一步」時（第一頁）整個拿掉，讓「開始」按鈕置中
     $('#btnPrev').style.display = (state.idx === 0 && !(s.type === 'guide' && gpos(s) > 0)) || state.receipt ? 'none' : '';
     $('#btnRestart')?.addEventListener('click', () => { clear(); location.reload(); });
-    $('#btnSlip')?.addEventListener('click', printSlip);
     if (s.type === 'guide') centerCard(); else window.scrollTo(0, 0);
   }
 

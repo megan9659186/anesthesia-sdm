@@ -400,7 +400,8 @@
       "afterSubmitDetails": true,
       "afterSubmitAnswersTitle": "病史與檢查資訊",
       "afterSubmitLabelStrip": "檢查者的",
-      "afterSubmitNext": "請把這個畫面出示給麻醉醫師看。"
+      "afterSubmitNext": "請把這個畫面出示給麻醉醫師看。",
+      "hidePrint": true
     },
     {
       "id": "surveyWelcome",

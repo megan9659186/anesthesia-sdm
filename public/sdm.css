@@ -235,9 +235,7 @@ textarea { min-height: 100px; }
   .topbar, .footer-nav, .no-print, .draft-banner { display: none !important; }
   main { padding: 0; }
   body { background: #fff; }
-  /* 只印 QR Code 單張：結果頁按「列印問卷 QR Code」時 */
-  body.print-slip main > *:not(.slip) { display: none !important; }
-  body.print-slip .slip, body.slip-mode .slip { border: none; box-shadow: none; }
+  body.slip-mode .slip { border: none; box-shadow: none; }
   .slip-qr svg { width: 60mm; }
 }
 
