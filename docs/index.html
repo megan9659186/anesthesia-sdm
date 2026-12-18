@@ -3161,10 +3161,12 @@ var qrcode = function() {
       <div class="gq-text">${md(q.text)}</div>
       ${q.hint || q.multi ? `<div class="gq-hint">${md(q.hint || '可以選很多個，選好請按「下一題」')}</div>` : ''}
       <div class="gq-choices${choices.length > 3 || q.stack ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
-        const on = q.multi ? (a[q.id] || []).includes(c.value) : a[q.id] === c.value;
+        const on = q.multi ? asList(a[q.id]).includes(c.value) : a[q.id] === c.value;
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
       }).join('')}</div>${noteOf(choices, a[q.id]) ? `<div class="callout warn gq-note" role="alert">${md(noteOf(choices, a[q.id]))}</div>` : ''}</div>`;
   };
+  // 複選題的答案一律當陣列看（舊版單選留下的答案、或空值都能處理）
+  const asList = v => Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
   // 選項可設 note：選了這個答案就顯示提醒（例如「不舒服一直沒有改善，請回診」），並且不自動跳下一題，讓病人看完再按「下一題」
   const noteOf = (choices, v) => (choices || []).find(c => c.value === v)?.note || '';
   // ---------- 左右拉條（guide 的 type: "slider"）----------
@@ -3220,7 +3222,7 @@ var qrcode = function() {
     app.querySelectorAll('.gq-btn').forEach(b => b.addEventListener('click', () => {
       const c = choices.find(c => String(c.value) === b.dataset.v);
       if (q.multi) {  // 複選：點一下選、再點一下取消，不自動跳題；exclusive 的選項（例如「沒有特別的感覺」）和其他選項互斥
-        const cur = ans(s.id)[q.id] || [], ex = v => choices.find(x => x.value === v)?.exclusive;
+        const cur = asList(ans(s.id)[q.id]), ex = v => choices.find(x => x.value === v)?.exclusive;
         ans(s.id)[q.id] = cur.includes(c.value) ? cur.filter(v => v !== c.value) : c.exclusive ? [c.value] : [...cur.filter(v => !ex(v)), c.value];
         save(); app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
         return app.querySelectorAll('.gq-btn').forEach(x => { const on = ans(s.id)[q.id].includes(choices.find(c => String(c.value) === x.dataset.v).value); x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
