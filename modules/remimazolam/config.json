@@ -592,8 +592,7 @@
             {
               "value": "nothing",
               "label": "沒有特別的感覺",
-              "icon": "😶",
-              "exclusive": true
+              "icon": "😶"
             }
           ],
           "multi": true
