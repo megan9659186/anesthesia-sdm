@@ -419,9 +419,9 @@
       <div class="gq-head">${q.part ? `<span class="gq-part">${md(q.part)}</span>` : '<span></span>'}<span class="gq-count">第 ${i + 1} 題${s.questions.some(x => x.onlyIf?.when) ? '' : `／共 ${qs.length} 題`}</span></div>
       ${q.icon ? `<div class="gq-icon" aria-hidden="true">${ico(q.icon)}</div>` : ''}
       <div class="gq-text">${md(q.text)}</div>
-      ${q.hint ? `<div class="gq-hint">${md(q.hint)}</div>` : ''}
+      ${q.hint || q.multi ? `<div class="gq-hint">${md(q.hint || '可以選很多個，選好請按「下一題」')}</div>` : ''}
       <div class="gq-choices${choices.length > 3 || q.stack ? ' many' : ' row'}" style="--n:${choices.length}" role="group" aria-label="請選擇">${choices.map(c => {
-        const on = a[q.id] === c.value;
+        const on = q.multi ? (a[q.id] || []).includes(c.value) : a[q.id] === c.value;
         return `<button type="button" class="gq-btn${on ? ' on' : ''}" data-v="${esc(String(c.value))}" aria-pressed="${on}">${c.icon ? `<span class="gi" aria-hidden="true">${ico(c.icon)}</span>` : ''}<span>${md(c.label)}</span></button>`;
       }).join('')}</div>${noteOf(choices, a[q.id]) ? `<div class="callout warn gq-note" role="alert">${md(noteOf(choices, a[q.id]))}</div>` : ''}</div>`;
   };
@@ -479,6 +479,12 @@
     if (q.type === 'slider') return bindSlider(s, q);
     app.querySelectorAll('.gq-btn').forEach(b => b.addEventListener('click', () => {
       const c = choices.find(c => String(c.value) === b.dataset.v);
+      if (q.multi) {  // 複選：點一下選、再點一下取消，不自動跳題；exclusive 的選項（例如「沒有特別的感覺」）和其他選項互斥
+        const cur = ans(s.id)[q.id] || [], ex = v => choices.find(x => x.value === v)?.exclusive;
+        ans(s.id)[q.id] = cur.includes(c.value) ? cur.filter(v => v !== c.value) : c.exclusive ? [c.value] : [...cur.filter(v => !ex(v)), c.value];
+        save(); app.querySelector('.gq').classList.remove('invalid'); $('#stepErr')?.remove();
+        return app.querySelectorAll('.gq-btn').forEach(x => { const on = ans(s.id)[q.id].includes(choices.find(c => String(c.value) === x.dataset.v).value); x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      }
       ans(s.id)[q.id] = c.value; save();
       if (c.note) return render();
       app.querySelectorAll('.gq-btn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
@@ -633,7 +639,7 @@
       else if (f.pattern && !empty(a[f.id]) && !new RegExp(f.pattern).test(String(a[f.id]))) { missing.push(f.id); badFormat.push(f.patternMsg || `「${f.label}」格式不正確`); }
     });
     if (s.type === 'quiz') s.questions.forEach(q => { if (!a[q.id]) missing.push(q.id); });
-    if (s.type === 'guide') { const q = visibleQs(s)[gpos(s)]; if (q && a[q.id] == null) missing.push(q.id); }
+    if (s.type === 'guide') { const q = visibleQs(s)[gpos(s)]; if (q && empty(a[q.id])) missing.push(q.id); }
     if (s.type === 'preference') s.items.forEach(it => { if (!a[it.id]) missing.push(it.id); });
     if (s.type === 'decision') {
       if (!a.choice) missing.push('choice');
@@ -645,7 +651,7 @@
       const first = app.querySelector('.invalid');
       first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       const consentMissing = s.type === 'form' && s.fields.some(f => f.type === 'consent' && missing.includes(f.id));
-      showErr(consentMissing ? '請先勾選「我同意」' : badFormat.length ? badFormat.join('；') : s.type === 'guide' ? '請點選一個答案' : s.type === 'form' ? `請填寫：${missing.map(id => plain(s.fields.find(f => f.id === id)?.label || id)).join('、')}（紅框處）` : `還有 ${missing.length} 題沒有回答（紅框處）`);
+      showErr(consentMissing ? '請先勾選「我同意」' : badFormat.length ? badFormat.join('；') : s.type === 'guide' ? (visibleQs(s)[gpos(s)]?.multi ? '請至少點選一個答案' : '請點選一個答案') : s.type === 'form' ? `請填寫：${missing.map(id => plain(s.fields.find(f => f.id === id)?.label || id)).join('、')}（紅框處）` : `還有 ${missing.length} 題沒有回答（紅框處）`);
     }
     return !missing.length;
   }

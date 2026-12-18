@@ -276,7 +276,8 @@ function makeReceipt() {
 
 // ---------- CSV 匯出（欄位依模組設定自動產生，換 SDM 主題不用改程式）----------
 const getPath = (obj, key) => key.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
-const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? v;
+const labelOf = (opts, v) => Array.isArray(v) ? v.map(x => labelOf(opts, x)).join('、') : (opts || []).find(o => o.value === v)?.label ?? v;
+const picked = (v, c) => Array.isArray(v) ? v.includes(c) : v === c;  // 複選題答案是陣列
 function csvColumns(cfg, { noSensitive = false } = {}) {
   const cols = [];
   const allOpts = step => [...(cfg.options || []), ...(step.extraChoices || [])];
@@ -430,7 +431,7 @@ function surveyByGroup(cfg, rows) {
   const gstep = (cfg.steps || []).find(s => s.id === gid), gq = gstep?.questions?.find(q => q.id === qid);
   if (!gq) return null;
   const done = rows.filter(r => r.survey_at);
-  const cols = [{ label: '全部', rs: done }, ...(gq.choices || gstep.choices).map(c => ({ label: strip(c.short || c.label), rs: done.filter(r => r.ans[gid]?.[qid] === c.value) }))];
+  const cols = [{ label: '全部', rs: done }, ...(gq.choices || gstep.choices).map(c => ({ label: strip(c.short || c.label), rs: done.filter(r => picked(r.ans[gid]?.[qid], c.value)) }))];
   const out = [[{ v: '題目', s: 'head' }, ...cols.map(c => ({ v: `${c.label}（${c.rs.length} 人）`, s: 'head' }))]];
   for (const step of (cfg.steps || []).filter(s => s.audience === 'survey' && s.type === 'guide')) for (const q of step.questions) {
     if (step.id === gid && q.id === qid) continue;
@@ -439,7 +440,7 @@ function surveyByGroup(cfg, rows) {
       out.push([{ v: `${label}（平均，${Math.min(...vals)}–${Math.max(...vals)}分）`, s: 'bold' }, ...cols.map(c => ({ v: avg(c.rs.map(r => r.ans[step.id]?.[q.id]).filter(x => typeof x === 'number')), s: 'num' }))]);
     } else for (const c of ch) {
       if (ch.some(x => x.value === 'yes') && c.value !== 'yes') continue;  // 是／不是題只列「是」的比例
-      out.push([{ v: `${label}：${strip(c.label)}`, s: 'bold' }, ...cols.map(g => ({ v: ratio(g.rs.filter(r => r.ans[step.id]?.[q.id] === c.value).length, g.rs.filter(r => r.ans[step.id]?.[q.id] != null).length), s: 'pct' }))]);
+      out.push([{ v: `${label}：${strip(c.label)}`, s: 'bold' }, ...cols.map(g => ({ v: ratio(g.rs.filter(r => picked(r.ans[step.id]?.[q.id], c.value)).length, g.rs.filter(r => r.ans[step.id]?.[q.id] != null).length), s: 'pct' }))]);
     }
   }
   return { rows: out, cols };

@@ -5,7 +5,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const strip = s => String(s ?? '').replace(/\*\*/g, '').replace(/<br\s*\/?>/g, ' ');
   const pct = (n, d) => d ? Math.round(n / d * 100) : 0;
-  const labelOf = (opts, v) => (opts || []).find(o => o.value === v)?.label ?? v ?? '';
+  const labelOf = (opts, v) => Array.isArray(v) ? v.map(x => labelOf(opts, x)).join('、') : (opts || []).find(o => o.value === v)?.label ?? v ?? '';
   const PALETTE = ['#1565A8', '#E08A00', '#1B7F4B', '#8E44AD', '#C0392B', '#7F8C8D'];
   const fmtTime = iso => new Date(iso).toLocaleString('zh-TW', { hour12: false });
 
@@ -111,7 +111,7 @@
         }), 5)));
         // 滿意度的其他選擇題（例如使用哪一種藥物、下次是否選一樣）：各選項人數
         if (s.audience === 'survey') for (const q of s.questions.filter(q => q.type !== 'slider' && !numeric(q) && !q.answer && !(q.choices || s.choices || []).some(c => c.value === 'yes')))
-          out.push(panel(`${strip(q.reportLabel || q.text)}${tag}`, barRows((q.choices || s.choices).map(c => [strip(c.label), rs.filter(r => A(r, s)[q.id] === c.value).length]), n)));
+          out.push(panel(`${strip(q.reportLabel || q.text)}${tag}`, barRows((q.choices || s.choices).map(c => [strip(c.label), rs.filter(r => { const v = A(r, s)[q.id]; return Array.isArray(v) ? v.includes(c.value) : v === c.value; }).length]), n)));
         if (yq.length) out.push(panel(`${strip(s.title)}（回答「是」的比例）${tag}`, barRows(yq.map(q => [strip(q.short || q.text), rs.filter(r => A(r, s)[q.id] === 'yes').length]), n)));
       }
       if (s.type === 'decision') {

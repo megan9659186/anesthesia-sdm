@@ -457,8 +457,8 @@
         {
           "id": "easy",
           "part": "問卷的使用",
-          "reportLabel": "訪視前醫病共享決策問卷介面操作容易",
-          "text": "**訪視前醫病共享決策問卷**的**介面操作容易**。",
+          "reportLabel": "醫病共享決策問卷介面操作容易",
+          "text": "**醫病共享決策問卷**的**介面操作容易**。",
           "hint": "請選您同不同意這句話",
           "choices": [
             {
@@ -560,9 +560,9 @@
           "id": "feeling",
           "part": "整體感受",
           "stack": true,
-          "reportLabel": "參與後的主要感受",
-          "text": "參與這次的醫病共享決策，您的**感受最接近哪一個**？",
-          "hint": "請選一個最符合的",
+          "reportLabel": "參與後的感受（複選）",
+          "text": "參與這次的醫病共享決策，您有哪些**感受**？",
+          "hint": "可以選很多個，選好請按「下一題」",
           "choices": [
             {
               "value": "respected",
@@ -592,9 +592,11 @@
             {
               "value": "nothing",
               "label": "沒有特別的感覺",
-              "icon": "😶"
+              "icon": "😶",
+              "exclusive": true
             }
-          ]
+          ],
+          "multi": true
         },
         {
           "id": "overall",
