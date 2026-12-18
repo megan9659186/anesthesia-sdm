@@ -12,15 +12,6 @@
   "shortTitle": "鎮靜藥物",
   "subtitle": "新一代鎮靜藥物（Remimazolam，BYFAVO）與傳統鎮靜藥物的說明",
   "estimatedMinutes": 3,
-  "report": {
-    "compare": [
-      {
-        "label": "擔心程度下降（討論前−討論後，平均）",
-        "before": "satisfaction.anxBefore",
-        "after": "satisfaction.anxAfter"
-      }
-    ]
-  },
   "privacyNote": "您填寫的資料僅供本院醫療團隊內部追蹤使用，絕不外流。",
   "options": [
     {
@@ -464,76 +455,10 @@
           ]
         },
         {
-          "id": "anxBefore",
-          "part": "擔心的程度",
-          "reportLabel": "討論前的擔心程度（分數越高越擔心）",
-          "text": "填問卷、和醫師**討論之前**，您對這次的鎮靜麻醉**有多擔心**？",
-          "choices": [
-            {
-              "value": 1,
-              "label": "完全不擔心",
-              "icon": "😀"
-            },
-            {
-              "value": 2,
-              "label": "不擔心",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 4,
-              "label": "擔心",
-              "icon": "🙁"
-            },
-            {
-              "value": 5,
-              "label": "非常擔心",
-              "icon": "😣"
-            }
-          ]
-        },
-        {
-          "id": "anxAfter",
-          "part": "擔心的程度",
-          "reportLabel": "討論後的擔心程度（分數越高越擔心）",
-          "text": "填問卷、和醫師**討論之後**，您對這次的鎮靜麻醉**還有多擔心**？",
-          "choices": [
-            {
-              "value": 1,
-              "label": "完全不擔心",
-              "icon": "😀"
-            },
-            {
-              "value": 2,
-              "label": "不擔心",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 4,
-              "label": "擔心",
-              "icon": "🙁"
-            },
-            {
-              "value": 5,
-              "label": "非常擔心",
-              "icon": "😣"
-            }
-          ]
-        },
-        {
           "id": "easy",
           "part": "問卷的使用",
-          "reportLabel": "病史問卷介面操作容易",
-          "text": "**病史問卷**的**介面操作容易**。",
+          "reportLabel": "訪視前醫病共享決策問卷介面操作容易",
+          "text": "**訪視前醫病共享決策問卷**的**介面操作容易**。",
           "hint": "請選您同不同意這句話",
           "choices": [
             {
@@ -564,78 +489,44 @@
           ]
         },
         {
-          "id": "knowledge",
-          "part": "醫師的說明",
-          "reportLabel": "更了解兩種藥物的好處和壞處",
-          "text": "醫師的說明，讓我**更了解兩種鎮靜藥物的好處和壞處**。",
-          "hint": "請選您同不同意這句話",
+          "id": "concerns",
+          "part": "麻醉醫師的說明",
+          "reportLabel": "麻醉的顧慮有得到解答",
+          "text": "您對於麻醉的**顧慮**，是否有**為您解答**到？",
+          "hint": "請選最符合的",
           "choices": [
             {
               "value": 5,
-              "label": "非常同意",
+              "label": "完全有解答",
               "icon": "😀"
             },
             {
               "value": 4,
-              "label": "同意",
+              "label": "大部分有",
               "icon": "🙂"
             },
             {
               "value": 3,
-              "label": "普通",
+              "label": "一半一半",
               "icon": "😐"
             },
             {
               "value": 2,
-              "label": "不同意",
+              "label": "少部分有",
               "icon": "🙁"
             },
             {
               "value": 1,
-              "label": "非常不同意",
-              "icon": "😣"
-            }
-          ]
-        },
-        {
-          "id": "values",
-          "part": "醫師的說明",
-          "reportLabel": "幫助想清楚自己最在意的事",
-          "text": "醫師的說明，幫助我**想清楚自己最在意的事**（例如費用、清醒快慢、身體狀況）。",
-          "hint": "請選您同不同意這句話",
-          "choices": [
-            {
-              "value": 5,
-              "label": "非常同意",
-              "icon": "😀"
-            },
-            {
-              "value": 4,
-              "label": "同意",
-              "icon": "🙂"
-            },
-            {
-              "value": 3,
-              "label": "普通",
-              "icon": "😐"
-            },
-            {
-              "value": 2,
-              "label": "不同意",
-              "icon": "🙁"
-            },
-            {
-              "value": 1,
-              "label": "非常不同意",
+              "label": "完全沒有",
               "icon": "😣"
             }
           ]
         },
         {
           "id": "bestChoice",
-          "part": "醫師的說明",
+          "part": "麻醉醫師的說明",
           "reportLabel": "幫助做出最適合的選擇",
-          "text": "醫師的說明，幫助我**做出最適合自己的選擇**。",
+          "text": "麻醉醫師的說明，幫助我**做出最適合自己的選擇**。",
           "hint": "請選您同不同意這句話",
           "choices": [
             {
